@@ -8,6 +8,14 @@
       ]
     }
   ],
+  "quick_care": {
+    "enabled": true,
+    "horse_id": 12345678,
+    "feeding": "automated",
+    "test_mode": true,
+    "amount": 1,
+    "skip_feeding": true
+  },
   "blup": {
     "enabled": true,
     "horse_id": 12345678,
