@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from enum import Enum
 
 MAX_TRAINING_AGE_MONTHS = 24 * 12 + 10  # 24y10m
+MIN_ENERGY_FOR_ACTION = 50  # below this (percent) the horse is only cared for
 
 
 def age_in_months(age):
@@ -21,6 +22,7 @@ def age_in_months(age):
 
 class Action(Enum):
   STOP = "stop"  # horse is old enough: end the whole run
+  CARE_ONLY = "care_only"  # too little energy: no stable move, no action, only care
   FOREST_WALKS = "forest_walks"
   MOUNTAIN_WALKS = "mountain_walks"
   TRAIN_SKILL = "train_skill"
@@ -30,11 +32,15 @@ class Action(Enum):
 @dataclass
 class HorseState:
   age_months: int
+  energy: int  # percent
   in_center: bool
   stable: str | None  # "forest", "mountain", another stable's name, or None
   forest_walks_left: bool
   mountain_walks_left: bool
-  incomplete_skills: list[str]  # empty when every skill is complete
+  # Skills that are not at their maximum yet. Empty when every skill is "dark" (complete).
+  incomplete_skills: list[str]
+  # Skills whose training is not finished yet, in training order (what can be trained now).
+  trainable_skills: list[str]
   can_compete_for_skills: bool  # specialised, equipped and competitions give skill points
 
 
@@ -69,6 +75,9 @@ def plan_horse(state):
   if state.age_months >= MAX_TRAINING_AGE_MONTHS:
     return Plan(Action.STOP)
 
+  if state.energy < MIN_ENERGY_FOR_ACTION:
+    return Plan(Action.CARE_ONLY)
+
   move_to = choose_stable(state)
   stable = move_to or state.stable
 
@@ -78,14 +87,27 @@ def plan_horse(state):
       return Plan(action, move_to)
 
   # A walk is left, but the horse is in the wrong stable. Only when every
-  # skill is complete: compete if that gives skill points, otherwise walk.
+  # training is finished: compete if that gives skill points, otherwise walk.
   walk_left = next((a for _, f, a in WALKS if getattr(state, f)), None)
-  if walk_left and not state.incomplete_skills:
+  if walk_left and not state.trainable_skills:
     if state.can_compete_for_skills:
       return Plan(Action.COMPETE, move_to)
     return Plan(walk_left, move_to)
 
-  if state.incomplete_skills:
-    return Plan(Action.TRAIN_SKILL, move_to, skill=state.incomplete_skills[0])
+  if state.trainable_skills:
+    return Plan(Action.TRAIN_SKILL, move_to, skill=state.trainable_skills[0])
 
   return Plan(Action.COMPETE, move_to)
+
+
+def choose_competition(gains):
+  """Pick the competition with the largest total skill gain.
+
+  gains is {competition: {skill: gain}}. Returns None if no competition
+  gives skill points.
+  """
+  totals = {name: sum(skills.values()) for name, skills in gains.items() if skills}
+  if not totals:
+    return None
+  # On equal gains prefer the rainbow variant, it costs half the energy
+  return max(totals, key=lambda name: (totals[name], name.endswith("-rainbow")))

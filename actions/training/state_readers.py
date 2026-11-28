@@ -2,9 +2,9 @@
 
 Call them after the horse page has loaded (for example after get_horse_age).
 Already existing readers that can be reused as they are:
-  - in a center stable:  actions.care.center.is_in_stable
   - specialisation:      actions.care.care_actions.get_specialization
 """
+
 import re
 
 from selenium.webdriver.common.by import By
@@ -14,9 +14,12 @@ from actions.training.training import SKILLS
 
 
 def get_incomplete_skills(driver):
-  """Return the skills that are not complete yet, in training order.
+  """Return the skills that are not at their maximum yet, in training order.
 
-  A complete skill's label cell has the CSS class "complete".
+  This is about the skill itself, not about training: a skill can be below its
+  maximum because the horse still lacks walks or competitions. A skill at its
+  maximum ("dark") has the CSS class "complete" on its label cell in the skills
+  table. Do NOT use this to decide what to train, use get_trainable_skills.
   """
   incomplete = []
   for skill, word in SKILLS.items():
@@ -26,6 +29,19 @@ def get_incomplete_skills(driver):
   return incomplete
 
 
+def get_trainable_skills(driver):
+  """Return the skills whose training is not finished yet, in training order.
+
+  The training summary table shows a training button only for trainings that
+  are not finished ("Koulutus on päättynyt!" rows have no button).
+  """
+  return [
+    skill
+    for skill, word in SKILLS.items()
+    if driver.find_elements(By.ID, f"training-{word}-submit")
+  ]
+
+
 def is_specialised(driver):
   return get_specialization(driver) is not None
 
@@ -33,6 +49,7 @@ def is_specialised(driver):
 def is_equipped(driver):
   """The horse counts as equipped when the 'Varusta hevonen' link is not shown."""
   return not driver.find_elements(*EQUIP_LINK)
+
 
 WALK_BUTTONS = {
   "forest": "boutonBalade-foret",
@@ -53,11 +70,12 @@ def walks_left(driver, walk):
   tooltip = buttons[0].get_attribute("data-tooltip") or ""
   return WALK_LEFT_MARKER in tooltip
 
+
 # The center box on the horse page shows the stable the horse is in. The link
 # with the stable's name has a class that tells the location.
 STABLE_LOCATIONS = {
-    "centerLocalisationForet": "forest",
-    "centerLocalisationMontagne": "mountain",
+  "centerLocalisationForet": "forest",
+  "centerLocalisationMontagne": "mountain",
 }
 
 
@@ -114,6 +132,8 @@ def get_competition_gains(driver):
   """
   gains = {}
   for link in driver.find_elements(By.CSS_SELECTOR, "#competition a.action"):
+    if not link.is_displayed():
+      continue  # for example the rainbow variant on days when it is not active
     classes = (link.get_attribute("class") or "").split()
     name = next((c for c in classes if c.startswith("competition-")), None)
     if name:

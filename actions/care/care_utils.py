@@ -130,18 +130,7 @@ def change_specialization(driver):
 
   sleep()
 
-def check_are_walks_done(driver, walks_needed):
-  walk = driver.find_element(By.ID, walks_needed) 
-  tooltip = walk.get_attribute("data-tooltip")
 
-  if "<b>+</b>" in tooltip:
-    input(f"//a[@id='{walks_needed}'] ei ole tehty")
-    return False
-
-  input(f"//a[@id='{walks_needed}'] on tehty")
-  return True
-
-def walk_horse(driver, walk):
   walk = driver.find_element(By.ID, "boutonBalade-foret")
   tooltip = walk.get_attribute("data-tooltip")
 

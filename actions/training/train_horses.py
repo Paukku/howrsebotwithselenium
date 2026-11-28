@@ -1,17 +1,19 @@
 """Training run for many horses (target: actions/training/train_horses.py)."""
 
 from selenium.webdriver.common.by import By
+from selenium.webdriver.support import expected_conditions as EC
+from selenium.webdriver.support.ui import WebDriverWait
 
 from actions.care.care_actions import (
-    do_task,
     feeding,
     give_carrot,
     give_water,
     grooming,
     sleeping,
     stroke,
+    do_task
 )
-from actions.care.care_utils import get_energy, set_automates, get_horse_age
+from actions.care.care_utils import get_energy, set_automates, AGE_CELL, get_horse_age
 from actions.care.center import move_to_stable
 from actions.training.horse_decision import (
     Action,
@@ -20,7 +22,9 @@ from actions.training.horse_decision import (
     plan_horse,
 )
 from actions.training.state_readers import (
+    can_compete_for_skills,
     get_incomplete_skills,
+    get_trainable_skills,
     get_stable,
     walks_left,
 )
@@ -33,7 +37,7 @@ CARROT_SKILLS = {"ravi", "laukka", "este"}
 NEXT_HORSE_BUTTON = (By.ID, "nav-next")
 
 
-def run_training(driver, amount, horse_id, feed, stable_owner):
+def run_training(driver, amount, horse_id, feed, owner):
   """Train `amount` horses, one action per horse, starting from horse_id.
 
   The horses are expected to be in age order (youngest first), so the run
@@ -52,7 +56,14 @@ def run_training(driver, amount, horse_id, feed, stable_owner):
 
   for i in range(amount):
     print(f"=== Koulutus {i + 1}/{amount} ===")
-    plan = plan_horse(read_state(driver))
+    state = read_state(driver)
+    print(
+      f"Tila: {driver.current_url} | ikä {state.age_months} kk | "
+      f"energia {state.energy} | "
+      f"koulutettavat: {state.trainable_skills} | "
+      f"alle maksimin: {state.incomplete_skills}"
+    )
+    plan = plan_horse(state)
     print(f"Suunnitelma: {plan.action.value}, talli: {plan.move_to}, taito: {plan.skill}")
 
     if plan.action == Action.STOP:
@@ -60,7 +71,7 @@ def run_training(driver, amount, horse_id, feed, stable_owner):
       return i
 
     if plan.move_to:
-      move_to_stable(driver, plan.move_to, stable_owner)
+      move_to_stable(driver, plan.move_to, owner=owner)
 
     grooming(driver)
     run_action(driver, plan)
@@ -70,9 +81,22 @@ def run_training(driver, amount, horse_id, feed, stable_owner):
     sleeping(driver)
 
     if i < amount - 1:
-      click_when_ready(driver, NEXT_HORSE_BUTTON)
+      go_to_next_horse(driver)
 
   return amount
+
+
+def go_to_next_horse(driver):
+  """Click 'next horse' and wait until the new horse's page has replaced the old one.
+
+  Without this the next read_state can still see the previous horse's page.
+  """
+  old_url = driver.current_url
+  old_cell = driver.find_element(*AGE_CELL)
+  click_when_ready(driver, NEXT_HORSE_BUTTON)
+  WebDriverWait(driver, 15).until(
+    lambda d: d.current_url != old_url or EC.staleness_of(old_cell)(d)
+  )
 
 
 def read_state(driver):
@@ -82,27 +106,27 @@ def read_state(driver):
   stable = get_stable(driver)
   return HorseState(
     age_months=age_in_months(age),
+    energy=get_energy(driver),
     in_center=stable is not None,
     stable=stable,
     forest_walks_left=walks_left(driver, "forest"),
     mountain_walks_left=walks_left(driver, "mountain"),
     incomplete_skills=get_incomplete_skills(driver),
-    # TODO: read can_compete_for_skills when the competition phase exists.
-    # Until then horses walk instead of being sent to a missing action.
-    can_compete_for_skills=False,
+    trainable_skills=get_trainable_skills(driver),
+    can_compete_for_skills=can_compete_for_skills(driver),
   )
 
 
 def run_action(driver, plan):
-  if plan.action == Action.FOREST_WALKS:
+  if plan.action == Action.CARE_ONLY:
+    print("Energiaa alle 50 %: vain hoito ja ruokinta.")
+  elif plan.action == Action.FOREST_WALKS:
     forest_walk(driver)
   elif plan.action == Action.MOUNTAIN_WALKS:
     mountain_walk(driver)
   elif plan.action == Action.TRAIN_SKILL:
     train_skill(driver, plan.skill)
   elif plan.action == Action.COMPETE:
-    # TODO: specialise, equip and compete. Until then use the flow's fallback.
-    print("Kisavaihetta ei ole vielä toteutettu: tehdään tehtävä.")
     do_task(driver)
   else:
     raise ValueError(f"Tuntematon toiminto: {plan.action}")

@@ -1,4 +1,5 @@
 from selenium.webdriver.common.by import By
+from selenium.common.exceptions import TimeoutException
 from selenium.common.exceptions import WebDriverException
 
 from utils.items import has_item
@@ -14,8 +15,12 @@ def change_to_reserved_stable(driver, owner):
   """Register the horse in the reserved stable of the given owner.
 
   Does nothing if the horse is already in a stable (no registration link).
-  Raises TimeoutException if the owner's stable has no free place.
+  Raises RuntimeError, listing the owners shown on the page, if no free place
+  is found for the owner.
   """
+  if not owner:
+    raise ValueError("Tallin omistajan nimi puuttuu: tarkista owner configista.")
+
   if not try_click(driver, REGISTRATION_LINK):
     print("Hevonen on jo tallissa. Talliin laitto ohitetaan.")
     return
@@ -27,7 +32,18 @@ def change_to_reserved_stable(driver, owner):
     f"//tr[.//a[contains(@class, 'usergroup_2') and normalize-space()='{owner}']]"
     "//button[normalize-space()='Vapaana']",
   )
-  click_when_ready(driver, free_place)
+  print(f"Haetaan varattua tallia, omistaja: {owner!r}")
+  try:
+    click_when_ready(driver, free_place)
+  except TimeoutException as error:
+    owners = [
+      link.text.strip()
+      for link in driver.find_elements(By.CSS_SELECTOR, "a[class*='usergroup_']")
+    ]
+    raise RuntimeError(
+      f"Vapaata paikkaa ei löytynyt omistajalle {owner!r}. "
+      f"Sivulla näkyvät omistajat: {owners}"
+    ) from error
 
 
 def change_to_own_stable(driver, owner):
