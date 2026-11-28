@@ -15,8 +15,8 @@ from .care_utils import set_automates
 from .divines_actions import (
   DIVINE_ACTIONS,
   DIVINE_CARE,
+  NO_COMPETITION_DIVINES,
   REWARD_BUTTONS,
-  NO_COMPETITION_DIVINES
 )
 from .divines_functions import close_popup_if_present, divine_competition
 

@@ -2,16 +2,13 @@ import re
 
 from selenium.common.exceptions import StaleElementReferenceException
 from selenium.webdriver.common.by import By
-from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
 
+from actions.care.care_utils import get_horse_age
 from utils.random_time import short_sleep
 from utils.waits import click_when_ready
-from actions.care.care_utils import get_horse_age
 
 from .blup_days.blup_days import BLUP_DAYS
-
-
 
 
 def age_up(driver):

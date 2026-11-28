@@ -1,10 +1,8 @@
+from selenium.common.exceptions import TimeoutException, WebDriverException
 from selenium.webdriver.common.by import By
-from selenium.common.exceptions import TimeoutException
-from selenium.common.exceptions import WebDriverException
 
 from utils.items import has_item
 from utils.random_time import sleep, task_sleep
-
 from utils.waits import click_when_ready, try_click
 
 REGISTRATION_LINK = (By.CSS_SELECTOR, "a[href*='centreInscription']")
@@ -29,8 +27,8 @@ def change_to_reserved_stable(driver, owner):
 
   free_place = (
     By.XPATH,
-    f"//tr[.//a[contains(@class, 'usergroup_2') and normalize-space()='{owner}']]"
-    "//button[normalize-space()='Vapaana']",
+    (f"//tr[.//a[contains(@class, 'usergroup_2') and normalize-space()='{owner}']]"
+    "//button[normalize-space()='Vapaana']"),
   )
   print(f"Haetaan varattua tallia, omistaja: {owner!r}")
   try:
@@ -80,38 +78,6 @@ def center_not_automated(driver):
       task_sleep()
     except WebDriverException:
       pass
-
-def change_to_own_stable(driver):
-  registration_buttons = driver.find_elements(
-    By.CSS_SELECTOR,
-    "a[href*='centreInscription']"
-  )
-
-  if not registration_buttons:
-    print("Hevonen on jo omassa tallissa. Talliin laitto ohitetaan.")
-    return
-
-  registration_buttons[0].click()
-  sleep()
-
-  driver.find_element(
-    By.CSS_SELECTOR,
-    "#tab-box-reserve a"
-  ).click()
-
-  sleep()
-
-  row = driver.find_element(
-    By.XPATH,
-    "//tr[.//a[contains(@class, 'usergroup_2') and normalize-space()='wory']]"
-  )
-
-  row.find_element(
-    By.XPATH,
-    ".//button[normalize-space()='Vapaana']"
-  ).click()
-
-  sleep()
 
 def change_to_mountain_stable(driver):
   cancel_current_stable(driver)

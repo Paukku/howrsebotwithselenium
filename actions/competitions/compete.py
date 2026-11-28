@@ -1,8 +1,8 @@
 """The COMPETE action (target: actions/training/compete.py)."""
 
 from actions.care.care_actions import do_task, equip_classic_gear, get_specialization
-from actions.competitions.competitions import competition
 from actions.care.care_utils import get_horse_age
+from actions.competitions.competitions import competition
 from actions.training.horse_decision import choose_competition
 from actions.training.state_readers import (
     can_compete_for_skills,

@@ -5,28 +5,28 @@ from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
 
 from actions.care.care_actions import (
-    feeding,
-    give_carrot,
-    give_water,
-    grooming,
-    sleeping,
-    stroke,
-    do_task
+  do_task,
+  feeding,
+  give_carrot,
+  give_water,
+  grooming,
+  sleeping,
+  stroke,
 )
-from actions.care.care_utils import get_energy, set_automates, AGE_CELL, get_horse_age
+from actions.care.care_utils import AGE_CELL, get_energy, get_horse_age, set_automates
 from actions.care.center import move_to_stable
 from actions.training.horse_decision import (
-    Action,
-    HorseState,
-    age_in_months,
-    plan_horse,
+  Action,
+  HorseState,
+  age_in_months,
+  plan_horse,
 )
 from actions.training.state_readers import (
-    can_compete_for_skills,
-    get_incomplete_skills,
-    get_trainable_skills,
-    get_stable,
-    walks_left,
+  can_compete_for_skills,
+  get_incomplete_skills,
+  get_stable,
+  get_trainable_skills,
+  walks_left,
 )
 from actions.training.training import forest_walk, mountain_walk, select_auto_training
 from utils.random_time import short_sleep as sleep

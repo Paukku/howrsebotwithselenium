@@ -1,11 +1,11 @@
 import random
 from random import choice
 
+from selenium.common.exceptions import TimeoutException
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
-from selenium.common.exceptions import TimeoutException
 
 from actions.care.care_actions import get_specialization
 from actions.competitions.competitions import (
@@ -21,12 +21,12 @@ from actions.competitions.competitions import (
   western_pleasure_competition,
 )
 from utils.random_time import sleep
+from utils.waits import try_click
 
 from .care_utils import (
   click_button_by_id,
   click_button_by_text,
 )
-from utils.waits import try_click
 
 POPUP_CLOSE_BUTTON = (By.CSS_SELECTOR, "#popupSpecialActionBox .popupview__close")
 SCRATCH_CARD = "[id^='divine-scratch-animation-']"

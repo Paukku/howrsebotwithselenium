@@ -13,17 +13,17 @@ from actions.training.horse_decision import (
 
 
 def make_state(**overrides):
-    values = dict(
-        age_months=100,
-        energy=100,
-        in_center=True,
-        stable="forest",
-        forest_walks_left=False,
-        mountain_walks_left=False,
-        incomplete_skills=[],
-        trainable_skills=[],
-        can_compete_for_skills=False,
-    )
+    values = {
+        "age_months": 100,
+        "energy": 100,
+        "in_center": True,
+        "stable": "forest",
+        "forest_walks_left": False,
+        "mountain_walks_left": False,
+        "incomplete_skills": [],
+        "trainable_skills": [],
+        "can_compete_for_skills": False,
+   }
     values.update(overrides)
     return HorseState(**values)
 

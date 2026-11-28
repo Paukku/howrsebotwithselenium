@@ -3,7 +3,6 @@ import json
 import sys
 
 from actions.blup.blup import run_blup
-from actions.training.train_horses import run_training
 from actions.care.care import take_care_horses
 from actions.training.train_horses import run_training
 from login import log_in
