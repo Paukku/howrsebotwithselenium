@@ -1,185 +1,136 @@
+"""Competitions (target: actions/competitions/competitions.py)."""
+
+import time
+
 from selenium.common.exceptions import (
-  ElementClickInterceptedException,
-  NoSuchElementException,
-  StaleElementReferenceException,
-  TimeoutException,
+    ElementClickInterceptedException,
+    StaleElementReferenceException,
+    TimeoutException,
 )
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
+
 from utils.random_time import sleep
 
+POPUP_ERROR = (By.CSS_SELECTOR, "td.errorContent")
+POPUP_CLOSE = (By.CSS_SELECTOR, "button[class*='popupview__close']")
 
-def close_error_popup(driver):
-  try:
-    popup = WebDriverWait(driver, 2).until(
-      EC.visibility_of_element_located(
-        (By.CSS_SELECTOR, "td.errorContent")
-      )
-    )
 
-    print("Howrse-virheilmoitus löytyi.")
+def close_error_popup(driver, timeout=1):
+    """Close a Howrse error popup if one is shown. Returns its message, or None."""
+    try:
+        popup = WebDriverWait(driver, timeout).until(
+            EC.visibility_of_element_located(POPUP_ERROR)
+        )
+    except TimeoutException:
+        return None
 
-    close_button = popup.find_element(
-      By.XPATH,
-      "./ancestor::*[contains(@class, 'popupview')][1]//button[contains(@class, 'popupview__close')]"
-    )
+    message = popup.text.strip() or "(ei tekstiä)"
+    print(f"Howrse-virheilmoitus: {message}")
 
-    driver.execute_script(
-      "arguments[0].click();",
-      close_button
-    )
+    close_buttons = [b for b in driver.find_elements(*POPUP_CLOSE) if b.is_displayed()]
+    if not close_buttons:
+        raise RuntimeError(f"Virheilmoituksen sulkunappia ei löytynyt: {message}")
 
-    WebDriverWait(driver, 2).until(
-      EC.invisibility_of_element_located(
-        (By.CSS_SELECTOR, "td.errorContent")
-      )
-    )
+    # The popup that was opened last is the topmost one
+    driver.execute_script("arguments[0].click();", close_buttons[-1])
+    try:
+        WebDriverWait(driver, 2).until(EC.invisibility_of_element_located(POPUP_ERROR))
+    except TimeoutException as error:
+        raise RuntimeError(f"Virheilmoitus ei sulkeutunut: {message}") from error
+    return message
 
-    print("Howrse-virheilmoitus suljettu.")
-    return True
 
-  except TimeoutException:
-      return False
-    
-def competition(driver, amount, selectors, name, retry=True):
-  for i in range(amount):
-    print(f"{name} {i + 1}/{amount}")
+def find_visible(driver, selectors):
+    """Return the first displayed element, trying the selectors in order of preference.
 
+    Hidden elements are skipped. find_element would return them, and clicking a
+    hidden element fails.
+    """
+    for selector in selectors:
+        for element in driver.find_elements(By.CSS_SELECTOR, selector):
+            try:
+                if element.is_displayed():
+                    return element
+            except StaleElementReferenceException:
+                continue
+    return None
+
+
+def click_competition(driver, selectors, name, retry=True, max_wait=60):
+    """Click the first visible competition link. Returns True if the entry went through.
+
+    An open error popup blocks the page, so it is closed before every click. An
+    error popup that appears after the click means the entry failed.
+    """
+    deadline = time.monotonic() + max_wait
     while True:
-      clicked = False
+        close_error_popup(driver)
 
-      for selector in selectors:
-        print(f"Testataan selector: {selector}")
+        button = find_visible(driver, selectors)
+        if button is not None:
+            try:
+                button.click()
+            except (ElementClickInterceptedException, StaleElementReferenceException):
+                print("Klikkaus ei onnistunut, yritetään uudelleen")
+            else:
+                sleep()
+                message = close_error_popup(driver)
+                if message:
+                    print(f"{name}: ilmoittautuminen epäonnistui: {message}")
+                    return False
+                return True
+        elif not retry:
+            print(f"{name}-kilpailua ei löytynyt: skipataan")
+            return False
 
-        try:
-          button = driver.find_element(
-            By.CSS_SELECTOR,
-            selector
-          )
+        if time.monotonic() >= deadline:
+            print(f"{name}-kilpailua ei löytynyt {max_wait} sekunnissa: lopetetaan")
+            return False
+        sleep()
 
-          try:
-            button.click()
 
-          except ElementClickInterceptedException:
-            print("Klikkaus estyi overlayn vuoksi")
+def competition(driver, amount, selectors, name, retry=True, max_wait=60):
+    """Enter a competition `amount` times. Returns how many entries went through.
 
-            close_error_popup(driver)
-            sleep()
+    selectors are CSS selectors in order of preference. The old version waited
+    for a missing competition forever, max_wait limits that wait.
+    """
+    done = 0
+    for i in range(amount):
+        print(f"{name} {i + 1}/{amount}")
+        if not click_competition(driver, selectors, name, retry, max_wait):
+            break
+        done += 1
+    return done
 
-            button = driver.find_element(
-              By.CSS_SELECTOR,
-              selector
-            )
 
-            button.click()
+def make_competition(css_name, label):
+    """Make the function for one competition.
 
-          clicked = True
-          break
+    When a divine's Saturday bonus (half energy cost) is active, the link's name
+    gets "-rainbow" appended. That variant is tried first, so nothing has to be
+    switched by hand: whichever link is visible is the one that is used.
+    """
+    selectors = [f"a.competition-{css_name}-rainbow", f"a.competition-{css_name}"]
 
-        except NoSuchElementException:
-            print(f"Ei löytynyt: {selector}")
+    def run(driver, amount, **kwargs):
+        return competition(driver, amount, selectors, label, **kwargs)
 
-        except StaleElementReferenceException:
-            print("Elementti vanheni → yritetään uudelleen")
+    return run
 
-      # Kaikki selectorit käytiin läpi
-      if clicked:
-          sleep()
-          break
 
-      # Yhtäkään nappia ei löytynyt
-      if retry:
-          print(f"{name}-kilpailua ei vielä löytynyt → odotetaan")
-          sleep()
-      else:
-          print(f"{name}-kilpailua ei löytynyt → skipataan")
-          break
 # Classic
-def jumping_competition(driver, amount):
-  competition(
-    driver,
-    amount,
-    ["a.competition-saut"],
-    "Estekisa"
-  )
-
-def cross_competition(driver, amount):
-  competition(
-    driver,
-    amount,
-    ["a.competition-cross"],
-    "Maastokisa"
-  )
-
-def dressage_competition(driver, amount):
-  competition(
-    driver,
-    amount,
-    [
-      #"a.competition-dressage-rainbow",
-      "a.competition-dressage"
-    ],
-    "Koulukisa"
-  )
-
-def trot_competition(driver, amount):
-  competition(
-    driver,
-    amount,
-    ["a.competition-trot"],
-    "Ravikisa"
-  )
-
-def galop_competition(driver, amount):
-  competition(
-    driver,
-    amount,
-    ["a.competition-galop"],
-    "Laukkakisa"
-  )
+jumping_competition = make_competition("saut", "Estekisa")
+cross_competition = make_competition("cross", "Maastokisa")
+dressage_competition = make_competition("dressage", "Koulukisa")
+trot_competition = make_competition("trot", "Ravikisa")
+galop_competition = make_competition("galop", "Laukkakisa")
 
 # Western
-# Classic
-def barrel_competition(driver, amount):
-  competition(
-    driver,
-    amount,
-    ["a.competition-barrel"],
-    "Tynnyrikisa"
-  )
-
-def cutting_competition(driver, amount):
-  competition(
-    driver,
-    amount,
-    ["a.competition-cutting"],
-    "Cutting"
-  )
-
-def trail_competition(driver, amount):
-  competition(
-    driver,
-    amount,
-    [
-     # "a.competition-trail-class-rainbow",
-      "a.competition-trail-class"
-    ],
-    "Trail"
-  )
-
-def reining_competition(driver, amount):
-  competition(
-    driver,
-    amount,
-    ["a.competition-reining"],
-    "Reining"
-  )
-
-def western_pleasure_competition(driver, amount):
-  competition(
-    driver,
-    amount,
-    ["a.competition-western-pleasure"],
-    "Western pleasure"
-  )
+barrel_competition = make_competition("barrel", "Tynnyrikisa")
+cutting_competition = make_competition("cutting", "Cutting")
+trail_competition = make_competition("trail-class", "Trail")
+reining_competition = make_competition("reining", "Reining")
+western_pleasure_competition = make_competition("western-pleasure", "Western pleasure")

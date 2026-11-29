@@ -1,19 +1,49 @@
+"""Training run for many horses (target: actions/training/train_horses.py)."""
+
 from selenium.webdriver.common.by import By
-from utils.random_time import short_sleep as sleep
+from selenium.webdriver.support import expected_conditions as EC
+from selenium.webdriver.support.ui import WebDriverWait
 
 from actions.care.care_actions import (
+  do_task,
   feeding,
   give_carrot,
   give_water,
   grooming,
+  sleeping,
   stroke,
 )
-from actions.care.care_utils import get_energy, set_automates
-from actions.care.center import select_right_stable
-from actions.training.training import select_auto_training
+from actions.care.care_utils import AGE_CELL, get_energy, get_horse_age, set_automates
+from actions.care.center import move_to_stable
+from actions.training.horse_decision import (
+  Action,
+  HorseState,
+  age_in_months,
+  plan_horse,
+)
+from actions.training.state_readers import (
+  can_compete_for_skills,
+  get_incomplete_skills,
+  get_stable,
+  get_trainable_skills,
+  walks_left,
+)
+from actions.training.training import forest_walk, mountain_walk, select_auto_training
+from utils.random_time import short_sleep as sleep
+from utils.waits import click_when_ready
+
+# These trainings need a full energy bar, so the horse gets a carrot first
+CARROT_SKILLS = {"ravi", "laukka", "este"}
+NEXT_HORSE_BUTTON = (By.ID, "nav-next")
 
 
-def run_training(driver, amount, horse_id, feed):
+def run_training(driver, amount, horse_id, feed, owner):
+  """Train `amount` horses, one action per horse, starting from horse_id.
+
+  The horses are expected to be in age order (youngest first), so the run
+  ends at the first horse that is 24y10m or older.
+  Returns the number of horses that were processed.
+  """
   amount = int(amount)
   driver.get("http://www.howrse.fi/elevage/chevaux/")
   sleep()
@@ -26,75 +56,93 @@ def run_training(driver, amount, horse_id, feed):
 
   for i in range(amount):
     print(f"=== Koulutus {i + 1}/{amount} ===")
-  
-    select_right_stable(driver)
+    state = read_state(driver)
+    print(
+      f"Tila: {driver.current_url} | ikä {state.age_months} kk | "
+      f"energia {state.energy} | "
+      f"koulutettavat: {state.trainable_skills} | "
+      f"alle maksimin: {state.incomplete_skills}"
+    )
+    plan = plan_horse(state)
+    print(f"Suunnitelma: {plan.action.value}, talli: {plan.move_to}, taito: {plan.skill}")
+
+    if plan.action == Action.STOP:
+      print(f"Koulutus päättyi hevoseen {i + 1}/{amount} (24y10m): käsiteltiin {i} hevosta")
+      return i
+
+    if plan.move_to:
+      move_to_stable(driver, plan.move_to, owner=owner)
+
     grooming(driver)
-    train_horse(driver)
+    run_action(driver, plan)
     give_water(driver)
     feeding(driver, feed=feed)
     check_energy(driver)
-    driver.find_element(By.ID, "nav-next").click()
+    sleeping(driver)
 
-def train_horse(driver):
-  if not is_training_finished(driver, "kestävyys"):
-    select_auto_training(driver, "kestävyys")
-    return
+    if i < amount - 1:
+      go_to_next_horse(driver)
 
-  if not is_training_finished(driver, "nopeus"):
-    select_auto_training(driver, "nopeus")
-    return
+  return amount
 
-  if not is_training_finished(driver, "koulu"):
-    select_auto_training(driver, "koulu")
-    return
 
-  if not is_training_finished(driver, "ravi"):
-    check_need_carrot(driver)
-    select_auto_training(driver, "ravi")
-    return
+def go_to_next_horse(driver):
+  """Click 'next horse' and wait until the new horse's page has replaced the old one.
 
-  if not is_training_finished(driver, "laukka"):
-    check_need_carrot(driver)
-    select_auto_training(driver, "laukka")
-    return
-
-  if not is_training_finished(driver, "este"):
-    check_need_carrot(driver)
-    select_auto_training(driver, "este")
-    return
-  
-  return
-
-def check_need_carrot(driver):
-  energy = get_energy(driver)
-  if energy < 99:
-    give_carrot(driver)
-
-def check_energy(driver):
-  energy = get_energy(driver)
-  if energy < 20:
-    stroke(driver)
-
-def is_training_finished(driver, skill):
-  rows = driver.find_elements(
-    By.CSS_SELECTOR,
-    "tr.dashed"
+  Without this the next read_state can still see the previous horse's page.
+  """
+  old_url = driver.current_url
+  old_cell = driver.find_element(*AGE_CELL)
+  click_when_ready(driver, NEXT_HORSE_BUTTON)
+  WebDriverWait(driver, 15).until(
+    lambda d: d.current_url != old_url or EC.staleness_of(old_cell)(d)
   )
 
-  for row in rows:
-    name = row.find_element(
-      By.CSS_SELECTOR,
-      "td.first"
-    ).text.strip().lower()
 
-    if name != skill.lower():
-      continue
+def read_state(driver):
+  """Read everything plan_horse needs from the horse page."""
+  # get_horse_age waits for the page, so the other readers can run right after it
+  age = get_horse_age(driver)
+  stable = get_stable(driver)
+  return HorseState(
+    age_months=age_in_months(age),
+    energy=get_energy(driver),
+    in_center=stable is not None,
+    stable=stable,
+    forest_walks_left=walks_left(driver, "forest"),
+    mountain_walks_left=walks_left(driver, "mountain"),
+    incomplete_skills=get_incomplete_skills(driver),
+    trainable_skills=get_trainable_skills(driver),
+    can_compete_for_skills=can_compete_for_skills(driver),
+  )
 
-    tooltip = row.find_element(
-      By.CSS_SELECTOR,
-      "td:nth-child(2)"
-    ).get_attribute("_tooltip")
 
-    return tooltip == "Koulutus on päättynyt!"
+def run_action(driver, plan):
+  if plan.action == Action.CARE_ONLY:
+    print("Energiaa alle 50 %: vain hoito ja ruokinta.")
+  elif plan.action == Action.FOREST_WALKS:
+    forest_walk(driver)
+  elif plan.action == Action.MOUNTAIN_WALKS:
+    mountain_walk(driver)
+  elif plan.action == Action.TRAIN_SKILL:
+    train_skill(driver, plan.skill)
+  elif plan.action == Action.COMPETE:
+    do_task(driver)
+  else:
+    raise ValueError(f"Tuntematon toiminto: {plan.action}")
 
-  return False
+
+def train_skill(driver, skill):
+  if skill in CARROT_SKILLS:
+    check_need_carrot(driver)
+  select_auto_training(driver, skill)
+
+
+def check_need_carrot(driver):
+  if get_energy(driver) < 99:
+    give_carrot(driver)
+
+
+def check_energy(driver):
+  if get_energy(driver) < 20:
+    stroke(driver)
