@@ -163,7 +163,5 @@ BLUP_DAYS_AKHALTEKKE = {
   "9y10m" : [
     "laukka"
   ],
-  "10y0m" : [
-    "astut"
-  ],  
+
 }

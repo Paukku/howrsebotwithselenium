@@ -5,16 +5,17 @@ from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
 
 from actions.care.care_actions import (
-  do_task,
-  feeding,
-  give_carrot,
-  give_water,
-  grooming,
-  sleeping,
-  stroke,
+    feeding,
+    give_carrot,
+    give_water,
+    grooming,
+    sleeping,
+    stroke,
 )
-from actions.care.care_utils import AGE_CELL, get_energy, get_horse_age, set_automates
+from actions.care.care_utils import get_energy, set_automates
 from actions.care.center import move_to_stable
+from actions.care.care_utils import AGE_CELL, get_horse_age
+from actions.competitions.compete import run_compete
 from actions.training.horse_decision import (
   Action,
   HorseState,
@@ -24,8 +25,8 @@ from actions.training.horse_decision import (
 from actions.training.state_readers import (
   can_compete_for_skills,
   get_incomplete_skills,
-  get_stable,
   get_trainable_skills,
+  get_stable,
   walks_left,
 )
 from actions.training.training import forest_walk, mountain_walk, select_auto_training
@@ -37,7 +38,7 @@ CARROT_SKILLS = {"ravi", "laukka", "este"}
 NEXT_HORSE_BUTTON = (By.ID, "nav-next")
 
 
-def run_training(driver, amount, horse_id, feed, owner):
+def run_training(driver, amount, horse_id, feed, pizkunen_owner):
   """Train `amount` horses, one action per horse, starting from horse_id.
 
   The horses are expected to be in age order (youngest first), so the run
@@ -71,7 +72,7 @@ def run_training(driver, amount, horse_id, feed, owner):
       return i
 
     if plan.move_to:
-      move_to_stable(driver, plan.move_to, owner=owner)
+      move_to_stable(driver, plan.move_to, owner=pizkunen_owner)
 
     grooming(driver)
     run_action(driver, plan)
@@ -127,14 +128,14 @@ def run_action(driver, plan):
   elif plan.action == Action.TRAIN_SKILL:
     train_skill(driver, plan.skill)
   elif plan.action == Action.COMPETE:
-    do_task(driver)
+    run_compete(driver)
   else:
     raise ValueError(f"Tuntematon toiminto: {plan.action}")
 
 
 def train_skill(driver, skill):
   if skill in CARROT_SKILLS:
-    check_need_carrot(driver)
+      check_need_carrot(driver)
   select_auto_training(driver, skill)
 
 

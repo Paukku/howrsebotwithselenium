@@ -45,7 +45,7 @@ def change_to_reserved_stable(driver, owner):
 
 
 def change_to_own_stable(driver, owner):
-  # Keeps BLUP and center_automated working. TODO: move the default owner to config.
+  """Register the horse in the stable of the given owner."""
   change_to_reserved_stable(driver, owner)
 
 # Used by the training flow: stable name from plan_horse -> (saved search, days column)
@@ -55,12 +55,12 @@ STABLE_SEARCHES = {
   "gear": ("varsat metsä 30pv", 8),  # both searches require the gear; forest chosen
 }
 
-def center_automated(driver):
+def center_automated(driver, owner):
   if(has_item(driver, "hypnosin peite")):
      pass
   else:
     try:
-      change_to_own_stable(driver)
+      change_to_own_stable(driver, owner)
       task_sleep()
     except WebDriverException:
       pass
@@ -90,7 +90,7 @@ def select_right_stable(driver):
   else:
     search_right_stable(driver, "varsat vuoret 30pv", 8)
 
-def move_to_stable(driver, stable, owner):
+def move_to_stable(driver, stable, *, owner):
   if stable == "done":
     change_to_reserved_stable(driver, owner)
   else:

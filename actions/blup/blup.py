@@ -24,8 +24,70 @@ from ..training.training import (
 )
 from .blup_utils import age_up, get_blup_days, get_horse_age, get_new_foal_id
 
+# Tasks that take only the driver
+SIMPLE_TASKS = {
+    "metsä": forest_walk,
+    "vuori": mountain_walk,
+    "ranta": beach_walk,
+    "tallinvaihto": change_to_mountain_stable,
+    "varusteet": equip_classic_gear,
+    "lajinvaihto": change_specialization,
+    "silitä": stroke,
+    "ape": give_mash,
+}
 
-def run_blup(driver, amount, start_horse_id, feed):
+# Tasks that also need the owner of the reserved stable (blup.own_stable_owner in the config)
+OWNER_TASKS = {
+    "metsätalli": change_to_own_stable,
+}
+
+# Auto-training tasks: the task name is also the training type
+TRAINING_TASKS = {"koulu", "laukka", "este", "ravi", "nopeus", "kestävyys"}
+
+# Competitions are written as "<name> <amount>", e.g. "estekisat 3"
+COMPETITION_TASKS = {
+    "estekisat": jumping_competition,
+    "koulukisat": dressage_competition,
+    "maastokisat": cross_competition,
+}
+
+# Competitions that have to be filled in by hand
+MANUAL_TASKS = {"RAVIKISAT", "MAASTOKISAT"}
+BLUP_END_AGE = "10y0m"
+
+def is_known_task(task):
+  name = task.split()[0]
+  return (
+    name in SIMPLE_TASKS
+    or name in OWNER_TASKS
+    or name in TRAINING_TASKS
+    or name in COMPETITION_TASKS
+    or name in MANUAL_TASKS
+  )
+
+
+def run_task(driver, task, owner=None):
+  name, *args = task.split()
+
+  if name in SIMPLE_TASKS:
+    SIMPLE_TASKS[name](driver)
+  elif name in OWNER_TASKS:
+    if not owner:
+      raise ValueError(
+        f"Tehtävä '{task}' tarvitsee tallin omistajan nimen: "
+        "lisää own_stable_owner configin blup-osioon."
+      )
+    OWNER_TASKS[name](driver, owner)
+  elif name in TRAINING_TASKS:
+    select_auto_training(driver, name)
+  elif name in COMPETITION_TASKS:
+    COMPETITION_TASKS[name](driver, int(args[0]))
+  elif name in MANUAL_TASKS:
+    input("Täytä kisat käsin ja paina Enter jatkaaksesi...")
+  else:
+    raise ValueError(f"Tuntematon BLUP-tehtävä: {task}")
+
+def run_blup(driver, amount, start_horse_id, feed, owner):
   horse_id = start_horse_id
   amount = int(amount)
   driver.get("https://www.howrse.fi/elevage/chevaux/")
@@ -37,7 +99,7 @@ def run_blup(driver, amount, start_horse_id, feed):
     print(f"=== BLUP {i + 1}/{amount} ===")
     print(f"Hevonen: {horse_id}")
 
-    blup_horse(driver, horse_id, feed)
+    blup_horse(driver, horse_id, feed, owner)
 
     print(f"Hevonen {horse_id} BLUPATTU!")
 
@@ -68,14 +130,14 @@ def prepare_foal(driver):
     grooming(driver)
     age_up(driver)
 
-def blup_horse(driver, horse_id, feed):
+def blup_horse(driver, horse_id, feed, owner):
   prepare_foal(driver)
   while True:
     age = get_horse_age(driver) 
     
     blup_days = get_blup_days(driver)
 
-    if age == "10y0m":
+    if age == BLUP_END_AGE:
       print("Hevonen saavutti 10 vuoden iän.")
       breed_horse(driver, horse_id)
       return
@@ -84,9 +146,9 @@ def blup_horse(driver, horse_id, feed):
       print(f"Ikää {age} ei löydy BLUP_DAYS-listasta.")
       return    
 
-    blup_day(driver, blup_days, feed)
+    blup_day(driver, blup_days, feed, owner)
 
-def blup_day(driver, blup_days, feed):
+def blup_day(driver, blup_days, feed, owner):
   age = get_horse_age(driver) 
 
   if age not in blup_days:
@@ -101,67 +163,7 @@ def blup_day(driver, blup_days, feed):
   for task in blup_days[age]:
     print(f"Tehdään: {task}")
 
-    if task == "metsä":
-      forest_walk(driver)
-
-    elif task == "vuori":
-      mountain_walk(driver)
-    
-    elif task == "koulu":
-      select_auto_training(driver, "koulu")
-
-    elif task == "ranta":
-      beach_walk(driver)
-
-    elif task == "laukka":
-      select_auto_training(driver, "laukka")
-
-    elif task == "este":
-      select_auto_training(driver, "este")
-
-    elif task == "ravi":
-      select_auto_training(driver, "ravi")
-
-    elif task == "nopeus":
-      select_auto_training(driver, "nopeus")
-
-    elif task == "kestävyys":
-      select_auto_training(driver, "kestävyys")
-
-    elif task.startswith("estekisat"):
-      _, amount = task.split()
-      jumping_competition(driver, int(amount))
-
-    elif task.startswith("koulukisat"):
-      _, amount = task.split()
-      dressage_competition(driver, int(amount))
-    
-    elif task.startswith("maastokisat"):
-      _, amount = task.split()
-      cross_competition(driver, int(amount))
-
-    elif task == "RAVIKISAT" or task == "MAASTOKISAT":
-      input("Täytä kisat käsin ja paina Enter jatkaaksesi...")
-
-    elif task == "metsätalli":
-      change_to_own_stable(driver)
-
-    elif task == "tallinvaihto":
-      change_to_mountain_stable(driver)
-
-    elif task == "varusteet":
-      equip_classic_gear(driver)
-
-    elif task == "lajinvaihto":
-      change_specialization(driver)
-
-    elif task == "silitä":
-      stroke(driver)
-
-    elif task == "ape":
-      give_mash(driver)
-
-  #stroke(driver)
+    run_task(driver, task, owner)
   give_water(driver)
   feeding(driver, feed=feed)
   sleep()

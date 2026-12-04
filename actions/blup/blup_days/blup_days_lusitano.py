@@ -82,8 +82,5 @@ BLUP_DAYS_LUSITANO = {
   "9y4m": ["este"],
   "9y6m": ["este"],
   "9y8m": ["este"],
-  "9y10m": ["este"],
-
-  # Astutus
-  "10y0m": ["astut"],
+  "9y10m": ["este"]
 }
