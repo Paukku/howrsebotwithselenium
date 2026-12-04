@@ -13,17 +13,17 @@ from actions.training.horse_decision import (
 
 
 def make_state(**overrides):
-    values = {
-        "age_months": 100,
-        "energy": 100,
-        "in_center": True,
-        "stable": "forest",
-        "forest_walks_left": False,
-        "mountain_walks_left": False,
-        "incomplete_skills": [],
-        "trainable_skills": [],
-        "can_compete_for_skills": False,
-   }
+    values = dict(
+        age_months=100,
+        energy=100,
+        in_center=True,
+        stable="forest",
+        forest_walks_left=False,
+        mountain_walks_left=False,
+        incomplete_skills=[],
+        trainable_skills=[],
+        can_compete_for_skills=False,
+    )
     values.update(overrides)
     return HorseState(**values)
 
@@ -52,9 +52,9 @@ def test_not_in_center_only_mountain_walks_left():
     assert (plan.move_to, plan.action) == ("mountain", Action.MOUNTAIN_WALKS)
 
 
-def test_not_in_center_nothing_left_all_skills_complete_goes_to_pizkunen():
+def test_not_in_center_nothing_left_all_skills_complete_goes_to_the_done_stable():
     plan = plan_horse(make_state(in_center=False, stable=None))
-    assert (plan.move_to, plan.action) == ("pizkunen", Action.COMPETE)
+    assert (plan.move_to, plan.action) == ("done", Action.COMPETE)
 
 
 def test_not_in_center_nothing_left_skills_incomplete_goes_to_gear_stable():
@@ -94,7 +94,7 @@ def test_in_center_nothing_left_competes_without_moving():
     assert (plan.move_to, plan.action) == (None, Action.COMPETE)
 
 
-def test_pizkunen_only_for_horses_with_all_skills_complete():
+def test_done_stable_only_for_horses_with_all_skills_complete():
     # Try every combination of the yes/no facts that affect the decision
     for in_center, forest, mountain, incomplete, can_compete in product([True, False], repeat=5):
         plan = plan_horse(
@@ -106,7 +106,7 @@ def test_pizkunen_only_for_horses_with_all_skills_complete():
                 can_compete_for_skills=can_compete,
             )
         )
-        if plan.move_to == "pizkunen":
+        if plan.move_to == "done":
             assert not in_center and not forest and not mountain and not incomplete
 
 
