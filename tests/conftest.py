@@ -14,14 +14,18 @@ from selenium.common.exceptions import NoSuchElementException
 class FakeElement:
     """Stands in for a Selenium WebElement."""
 
-    def __init__(self, attributes=None, text="", displayed=True):
+    def __init__(self, attributes=None, text="", displayed=True, children=None):
         self.attributes = attributes or {}
         self.text = text
         self.displayed = displayed
+        self.children = children or []
         self.clicks = 0
 
     def get_attribute(self, name):
         return self.attributes.get(name)
+
+    def find_elements(self, by, value):
+        return list(self.children)
 
     def is_displayed(self):
         return self.displayed
@@ -45,6 +49,7 @@ class FakeDriver:
         self.scripts = []
         self.refreshes = 0
         self.quits = 0
+        self.visited = []
 
     def find_elements(self, by, value):
         return list(self.elements.get((by, value), self.fallback))
@@ -57,6 +62,9 @@ class FakeDriver:
 
     def execute_script(self, script, *args):
         self.scripts.append((script, args))
+
+    def get(self, url):
+        self.visited.append(url)
 
     def refresh(self):
         self.refreshes += 1
