@@ -24,7 +24,10 @@ def load_config(path):
 
 def run_blup_task(driver, config):
   blup = config["blup"]
-  run_blup(driver, blup["amount"], blup["horse_id"], blup.get("feeding"))
+  run_blup(driver,blup["amount"],
+    blup["horse_id"], 
+    blup["feeding"], 
+    blup["own_stable_owner"])
 
 
 def run_care_task(driver, config):
@@ -36,6 +39,7 @@ def run_care_task(driver, config):
         driver,
         feeding,
         horse,
+        owner=account["owner"],
         skip_feeding=horse.get("skip_feeding", False),
       )
 
@@ -45,6 +49,7 @@ def run_quick_care_task(driver, config):
       driver,
       quick_care.get("feeding"),
       {"id": quick_care["horse_id"], "amount": quick_care["amount"]},
+      owner=quick_care["owner"],
       skip_feeding=quick_care.get("skip_feeding", False),
     )
         

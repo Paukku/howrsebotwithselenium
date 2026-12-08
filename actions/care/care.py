@@ -25,7 +25,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent.parent
 with open(BASE_DIR / "data" / "divines.json", encoding="utf-8") as f:
   DIVINES = json.load(f)
 
-def take_care_horses(driver, feeding, horse, skip_feeding):
+def take_care_horses(driver, feeding, horse, owner, skip_feeding):
   count = 0
   is_it_break = 0
   break_after = randomNumberOfHorses()
@@ -37,7 +37,7 @@ def take_care_horses(driver, feeding, horse, skip_feeding):
   set_automates(driver, "competition", enabled=True)
 
   while(count < horse["amount"]):   
-    take_care_one_horse(driver, feeding, skip_feeding)
+    take_care_one_horse(driver, feeding, owner, skip_feeding)
     
     count += 1
     is_it_break += 1
@@ -46,11 +46,11 @@ def take_care_horses(driver, feeding, horse, skip_feeding):
     driver.find_element(By.ID, "nav-next").click()
     sleep()
 
-def take_care_one_horse(driver, feed, skip_feeding):
+def take_care_one_horse(driver, feed, owner, skip_feeding):
   horse_name = get_horse_name(driver)
 
   handle_random_ufo(driver)
-  center_automated(driver)
+  center_automated(driver, owner=owner)
 
   horse = DIVINES.get(horse_name)
 

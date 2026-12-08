@@ -1,5 +1,7 @@
+from collections import Counter
 from selenium.common.exceptions import TimeoutException, WebDriverException
 from selenium.webdriver.common.by import By
+from selenium.webdriver.support.ui import WebDriverWait
 
 from utils.items import has_item
 from utils.random_time import sleep, task_sleep
@@ -7,46 +9,171 @@ from utils.waits import click_when_ready, try_click
 
 REGISTRATION_LINK = (By.CSS_SELECTOR, "a[href*='centreInscription']")
 RESERVED_TAB = (By.CSS_SELECTOR, "#tab-box-reserve a")
+OWNER_LINKS = (By.CSS_SELECTOR, "a[class*='usergroup_']")
 
+# A row of the reserved list has one button per rental time, left to right. A button shows
+# its price in equus, or "Vapaana" when the place is free. The prices (60, 200, 600, 1 200)
+# are 20 equus a day.
+DURATIONS = (3, 10, 30, 60)  # days
 
-def change_to_reserved_stable(driver, owner):
-  """Register the horse in the reserved stable of the given owner.
+# The own stable is free and is always booked for this long
+OWN_STABLE_DAYS = 60
 
-  Does nothing if the horse is already in a stable (no registration link).
-  Raises RuntimeError, listing the owners shown on the page, if no free place
-  is found for the owner.
+def owner_row(owner):
+  """XPath of the rows of the reserved list that belong to the owner.
+
+  Only the owner's name is matched. The link also has a class that depends on the
+  owner's user group, and the name is enough to find the rows.
   """
+  return f"//tr[.//a[normalize-space()='{owner}']]"
+
+
+def check_stable_offer(owner, days, max_price):
+  """Check what the bot is allowed to book. Raises ValueError for a bad setting."""
   if not owner:
-    raise ValueError("Tallin omistajan nimi puuttuu: tarkista owner configista.")
+    raise ValueError("Tallin omistajan nimi puuttuu: tarkista omistaja configista.")
+  if days not in DURATIONS:
+    raise ValueError(f"Päivien määrän pitää olla jokin näistä {DURATIONS}, nyt {days!r}.")
+  if isinstance(max_price, bool) or not isinstance(max_price, int) or max_price < 0:
+    raise ValueError(
+      f"Enimmäishinnan (equusta) pitää olla kokonaisluku, vähintään 0, nyt {max_price!r}."
+    )
+
+
+def check_done_stable(done_stable):
+  """Check the training.done_stable setting before a run starts."""
+  missing = [key for key in ("owner", "days", "max_price") if key not in done_stable]
+  if missing:
+    raise ValueError(f"training.done_stable: puuttuvat asetukset: {', '.join(missing)}")
+  check_stable_offer(done_stable["owner"], done_stable["days"], done_stable["max_price"])
+  budget = done_stable.get("budget")
+  if budget is not None and (
+    isinstance(budget, bool) or not isinstance(budget, int) or budget < 0
+  ):
+    raise ValueError(f"training.done_stable.budget pitää olla kokonaisluku >= 0, nyt {budget!r}.")
+
+
+def find_owner_rows(driver, owner, timeout=10):
+  """Wait for the owner's rows in the reserved list. Raises TimeoutException if there are none."""
+  return WebDriverWait(driver, timeout).until(
+    lambda d: d.find_elements(By.XPATH, owner_row(owner)) or False
+  )
+
+
+def duration_buttons(row):
+  """The buttons of a row that choose a rental time: they show a price or "Vapaana"."""
+  buttons = []
+  for button in row.find_elements(By.TAG_NAME, "button"):
+    text = "".join(button.text.split())  # "1 200" -> "1200"
+    if text == "Vapaana" or text.isdigit():
+      buttons.append(button)
+  return buttons
+
+
+def price_of(button):
+    text = "".join(button.text.split())
+    return 0 if text == "Vapaana" else int(text)
+
+
+def choose_place(rows, days, max_price):
+  """Pick the button for the wanted number of days in the first row that has them all.
+
+  Returns (button, price). Raises RuntimeError, without clicking anything, if the
+  layout is not the expected one or the price is above max_price.
+  """
+  first_row_texts = None
+  for row in rows:
+    buttons = duration_buttons(row)
+    texts = [button.text.strip() for button in buttons]
+    if first_row_texts is None:
+      first_row_texts = texts
+    if len(buttons) != len(DURATIONS):
+      continue
+
+    prices = [price_of(button) for button in buttons]
+    if prices != sorted(prices):
+      raise RuntimeError(f"Hinnat eivät nouse kestojen mukana, joten en tiedä mikä painike on mikä: {texts}")
+
+    price = prices[DURATIONS.index(days)]
+    if price > max_price:
+      raise RuntimeError(
+        f"{days} päivän paikka maksaa {price} equusta, enimmäishinta on {max_price}. "
+        f"Painikkeet: {texts}"
+      )
+    return buttons[DURATIONS.index(days)], price
+
+  raise RuntimeError(
+    f"Yhdessäkään rivissä ei ollut {len(DURATIONS)} kestopainiketta. "
+    f"Ensimmäisen rivin painikkeet: {first_row_texts}"
+  )
+
+
+def describe_reserved_list(driver, owner):
+  """What the reserved list shows, for the error message when no rows are found."""
+  owners = Counter(link.text.strip() for link in driver.find_elements(*OWNER_LINKS))
+  owner_links = driver.find_elements(By.XPATH, f"//a[normalize-space()='{owner}']")
+  link_classes = Counter(link.get_attribute("class") for link in owner_links)
+  rows = driver.find_elements(By.XPATH, owner_row(owner))
+  buttons = Counter(
+    button.text.strip() or "(tyhjä)"
+    for row in rows
+    for button in row.find_elements(By.TAG_NAME, "button")
+  )
+  return (
+    f"Omistajat ja rivien määrä: {dict(owners)}. "
+    f"Omistajan {owner!r} rivejä: {len(rows)}, linkin luokat: {dict(link_classes)}, "
+    f"rivien painikkeet: {dict(buttons)}"
+  )
+
+
+def confirm_registered(driver, price):
+  """After a paid booking, check that the horse is in a stable now."""
+  try:
+    WebDriverWait(driver, 10).until(lambda d: not d.find_elements(*REGISTRATION_LINK))
+  except TimeoutException as error:
+      raise RuntimeError(
+        f"Maksullinen paikka ({price} equusta) klikattiin, mutta hevonen ei näytä päässeen "
+        "talliin. Tarkista pelistä, onnistuiko varaus, ennen kuin ajat uudelleen."
+      ) from error
+
+
+def change_to_reserved_stable(driver, owner, days, max_price):
+  """Register the horse in a reserved stable of the owner for the given number of days.
+
+  The bot pays at most max_price equus for the place (0 means free places only) and
+  stops with an error instead of clicking anything more expensive. Does nothing if the
+  horse is already in a stable. Returns the price paid in equus.
+  """
+  check_stable_offer(owner, days, max_price)
 
   if not try_click(driver, REGISTRATION_LINK):
     print("Hevonen on jo tallissa. Talliin laitto ohitetaan.")
-    return
+    return 0
 
   click_when_ready(driver, RESERVED_TAB)
+  print(f"Haetaan varattua tallia: {owner!r}, {days} päivää, enimmäishinta {max_price} equusta")
 
-  free_place = (
-    By.XPATH,
-    (f"//tr[.//a[contains(@class, 'usergroup_2') and normalize-space()='{owner}']]"
-    "//button[normalize-space()='Vapaana']"),
-  )
-  print(f"Haetaan varattua tallia, omistaja: {owner!r}")
   try:
-    click_when_ready(driver, free_place)
+    rows = find_owner_rows(driver, owner)
   except TimeoutException as error:
-    owners = [
-      link.text.strip()
-      for link in driver.find_elements(By.CSS_SELECTOR, "a[class*='usergroup_']")
-    ]
     raise RuntimeError(
-      f"Vapaata paikkaa ei löytynyt omistajalle {owner!r}. "
-      f"Sivulla näkyvät omistajat: {owners}"
+      f"Omistajan {owner!r} rivejä ei löytynyt. {describe_reserved_list(driver, owner)}"
     ) from error
+
+  button, price = choose_place(rows, days, max_price)
+  print(f"Valittu {days} päivän paikka, hinta {price} equusta")
+  button.click()
+  sleep()
+
+  if price > 0:
+    confirm_registered(driver, price)
+  return price
 
 
 def change_to_own_stable(driver, owner):
-  # Keeps BLUP and center_automated working. TODO: move the default owner to config.
-  change_to_reserved_stable(driver, owner)
+  """Register the horse in the owner's reserved stable. It is free and booked for 60 days."""
+  return change_to_reserved_stable(driver, owner, days=OWN_STABLE_DAYS, max_price=0)
+
 
 # Used by the training flow: stable name from plan_horse -> (saved search, days column)
 STABLE_SEARCHES = {
@@ -55,12 +182,26 @@ STABLE_SEARCHES = {
   "gear": ("varsat metsä 30pv", 8),  # both searches require the gear; forest chosen
 }
 
-def center_automated(driver):
+
+def move_to_stable(driver, stable, *, done_stable):
+  """Move the horse to the stable that plan_horse asked for. Returns the price paid in equus.
+
+  done_stable is the training.done_stable setting: owner, days and max_price.
+  """
+  if stable == "done":  # a fully trained horse goes to the owner's reserved stable
+    return change_to_reserved_stable(
+      driver, done_stable["owner"], done_stable["days"], done_stable["max_price"]
+    )
+  search_name, days = STABLE_SEARCHES[stable]
+  search_right_stable(driver, search_name, days)
+  return 0
+
+def center_automated(driver, owner):
   if(has_item(driver, "hypnosin peite")):
      pass
   else:
     try:
-      change_to_own_stable(driver)
+      change_to_own_stable(driver, owner)
       task_sleep()
     except WebDriverException:
       pass
@@ -90,9 +231,9 @@ def select_right_stable(driver):
   else:
     search_right_stable(driver, "varsat vuoret 30pv", 8)
 
-def move_to_stable(driver, stable, owner):
+def move_to_stable(driver, stable, *, owner):
   if stable == "done":
-    change_to_reserved_stable(driver, owner)
+    change_to_reserved_stable(driver, owner, 60, 2000)
   else:
     search_name, days = STABLE_SEARCHES[stable]
     search_right_stable(driver, search_name, days)

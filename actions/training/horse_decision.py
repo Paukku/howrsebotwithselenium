@@ -15,7 +15,7 @@ MIN_ENERGY_FOR_ACTION = 50  # below this (percent) the horse is only cared for
 def age_in_months(age):
   """'24y10m' -> 298 (foals count as 0)."""
   if age == "foal":
-      return 0
+    return 0
   years, months = age.rstrip("m").split("y")
   return int(years) * 12 + int(months)
 
@@ -47,7 +47,9 @@ class HorseState:
 @dataclass
 class Plan:
   action: Action
-  move_to: str | None = None  # "forest", "mountain", "pizkunen" or "gear"
+  # "forest", "mountain", "gear", or "done" for a fully trained horse. "done" is a role,
+  # not a name: the reserved stable it goes to belongs to the configured owner.
+  move_to: str | None = None
   skill: str | None = None  # only for TRAIN_SKILL
 
 
@@ -67,7 +69,7 @@ def choose_stable(state):
   if state.mountain_walks_left:
     return "mountain"
   if not state.incomplete_skills:
-    return "pizkunen"
+    return "done"
   return "gear"  # a stable that offers gear, needed for competitions
 
 
