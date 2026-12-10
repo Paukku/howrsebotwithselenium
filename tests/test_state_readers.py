@@ -202,3 +202,38 @@ def test_can_compete_for_skills_needs_specialisation_gear_and_gains(
     monkeypatch.setattr(sr, "is_equipped", lambda d: equipped)
     monkeypatch.setattr(sr, "get_competition_gains", lambda d: gains)
     assert sr.can_compete_for_skills(make_driver()) is expected
+
+
+WESTERN_GAINS = {
+    "barrel": {"Nopeus": 20.0},
+    "trail-class": {},
+    "reining": {},
+}
+
+
+def test_a_western_horse_cannot_compete_for_skills_that_only_barrel_gives(
+    monkeypatch, make_driver
+):
+    monkeypatch.setattr(sr, "is_specialised", lambda d: True)
+    monkeypatch.setattr(sr, "is_equipped", lambda d: True)
+    monkeypatch.setattr(sr, "get_specialization", lambda d: "western")
+    monkeypatch.setattr(sr, "get_competition_gains", lambda d: WESTERN_GAINS)
+
+    assert sr.can_compete_for_skills(make_driver()) is False
+
+
+def test_a_western_horse_can_compete_when_trail_or_reining_gives_skills(monkeypatch, make_driver):
+    monkeypatch.setattr(sr, "is_specialised", lambda d: True)
+    monkeypatch.setattr(sr, "is_equipped", lambda d: True)
+    monkeypatch.setattr(sr, "get_specialization", lambda d: "western")
+    monkeypatch.setattr(sr, "get_competition_gains", lambda d: {**WESTERN_GAINS, "reining": {"X": 1.0}})
+
+    assert sr.can_compete_for_skills(make_driver()) is True
+    assert set(sr.usable_competition_gains(make_driver())) == {"trail-class", "reining"}
+
+
+def test_a_classic_horse_may_use_every_competition(monkeypatch, make_driver):
+    monkeypatch.setattr(sr, "get_specialization", lambda d: "classic")
+    monkeypatch.setattr(sr, "get_competition_gains", lambda d: WESTERN_GAINS)
+
+    assert sr.usable_competition_gains(make_driver()) == WESTERN_GAINS

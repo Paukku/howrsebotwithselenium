@@ -1,23 +1,28 @@
 """The COMPETE action (target: actions/training/compete.py)."""
 
 from actions.care.care_actions import do_task, equip_classic_gear, get_specialization
-from actions.care.care_utils import get_horse_age
 from actions.competitions.competitions import competition
+from actions.care.care_utils import get_horse_age
 from actions.training.horse_decision import choose_competition
 from actions.training.state_readers import (
     can_compete_for_skills,
-    get_competition_gains,
     get_stable_gear_style,
     is_equipped,
+    usable_competition_gains,
 )
 
 COMPETITIONS_PER_HORSE = 5
 
 
 def run_compete(driver, times=COMPETITIONS_PER_HORSE):
-    """Prepare the horse, then compete if that gives skill points, otherwise do the task."""
+    """Prepare the horse, then compete if that gives skill points, otherwise do the task.
+
+    The task is also done when not a single entry went through, for example when Howrse
+    says that no competition is active.
+    """
     if prepare_for_competitions(driver) and can_compete_for_skills(driver):
-        compete(driver, times)
+        if compete(driver, times) == 0:
+            do_task(driver)
     else:
         do_task(driver)
 
@@ -25,12 +30,16 @@ def run_compete(driver, times=COMPETITIONS_PER_HORSE):
 def prepare_for_competitions(driver):
     """Specialise and equip the horse when needed.
 
-    Returns False if the horse cannot be prepared (only classic is supported).
+    A western horse is used as it is: its gear cannot be changed yet, so it competes
+    only if it already has gear on. A horse that is not specialised is made classic.
+    Returns False if the horse cannot be prepared.
     """
     specialization = get_specialization(driver)
 
     if specialization == "western":
-        print("Länsierikoistunutta hevosta ei vielä tueta.")
+        if is_equipped(driver):
+            return True
+        print("Länsihevosen varustamista ei vielä tueta: ohitetaan kisat.")
         return False
 
     if specialization == "classic" and is_equipped(driver):
@@ -55,7 +64,7 @@ def reload_horse_page(driver):
 
 def compete(driver, times):
     """Click the best quick competition up to `times` times. Returns how many were done."""
-    best = choose_competition(get_competition_gains(driver))
+    best = choose_competition(usable_competition_gains(driver))
     if best is None:
         return 0
 

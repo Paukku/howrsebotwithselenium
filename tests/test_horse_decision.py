@@ -9,6 +9,7 @@ from actions.training.horse_decision import (
     age_in_months,
     choose_competition,
     plan_horse,
+    usable_competitions,
 )
 
 
@@ -159,3 +160,30 @@ def test_age_limit_wins_over_low_energy():
 def test_choose_competition_prefers_the_rainbow_variant_on_equal_gains():
     gains = {"dressage": {"Koulu": 5.0}, "dressage-rainbow": {"Koulu": 5.0}}
     assert choose_competition(gains) == "dressage-rainbow"
+
+
+ALL_COMPETITIONS = {
+    "barrel": {"Nopeus": 20.0},
+    "cutting": {"Nopeus": 20.0},
+    "trail-class": {"Nopeus": 5.0},
+    "trail-class-rainbow": {"Nopeus": 5.0},
+    "reining": {"Laukka": 9.0},
+    "reining-rainbow": {"Laukka": 9.0},
+    "western-pleasure": {"Laukka": 20.0},
+}
+
+
+def test_a_western_horse_only_enters_trail_and_reining():
+    usable = usable_competitions(ALL_COMPETITIONS, "western")
+    assert set(usable) == {"trail-class", "trail-class-rainbow", "reining", "reining-rainbow"}
+
+
+def test_the_competitions_that_give_more_do_not_matter_for_a_western_horse():
+    usable = usable_competitions(ALL_COMPETITIONS, "western")
+    assert choose_competition(usable) == "reining-rainbow"  # not barrel, which gives more
+
+
+def test_a_classic_horse_enters_every_competition_it_has():
+    classic = {"saut": {"Este": 3.0}, "trot": {"Ravi": 4.0}}
+    assert usable_competitions(classic, "classic") == classic
+    assert usable_competitions(classic, None) == classic
