@@ -231,14 +231,6 @@ def select_right_stable(driver):
   else:
     search_right_stable(driver, "varsat vuoret 30pv", 8)
 
-def move_to_stable(driver, stable, *, owner):
-  if stable == "done":
-    change_to_reserved_stable(driver, owner, 60, 2000)
-  else:
-    search_name, days = STABLE_SEARCHES[stable]
-    search_right_stable(driver, search_name, days)
-
-
 # Help functions for stable management
 def cancel_current_stable(driver):
   # 1. Peruuta nykyinen majoitus 

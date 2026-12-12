@@ -14,7 +14,7 @@ from selenium.webdriver.support.ui import WebDriverWait
 from utils.random_time import sleep
 
 POPUP_ERROR = (By.CSS_SELECTOR, "td.errorContent")
-POPUP_CLOSE = (By.CSS_SELECTOR, "button[class*='popupview__close']")
+POPUP_CLOSE = (By.CSS_SELECTOR, ".errorsBox-icon a")
 
 
 def close_error_popup(driver, timeout=1):

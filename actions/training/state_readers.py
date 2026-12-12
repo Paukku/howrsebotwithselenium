@@ -1,15 +1,9 @@
-"""Functions that read a horse's state from its page (target: actions/training/state_readers.py).
-
-Call them after the horse page has loaded (for example after get_horse_age).
-Already existing readers that can be reused as they are:
-  - specialisation:      actions.care.care_actions.get_specialization
-"""
-
 import re
 
 from selenium.webdriver.common.by import By
 
 from actions.care.care_actions import EQUIP_LINK, get_specialization
+from actions.training.horse_decision import usable_competitions
 from actions.training.training import SKILLS
 
 
@@ -142,10 +136,18 @@ def get_competition_gains(driver):
   return gains
 
 
+def usable_competition_gains(driver):
+  """The gains of the competitions this horse is allowed to enter.
+
+  A western horse only enters trail and reining, see usable_competitions.
+  """
+  return usable_competitions(get_competition_gains(driver), get_specialization(driver))
+
+
 def can_compete_for_skills(driver):
-  """Specialised, equipped and at least one competition gives skill points."""
+  """Specialised, equipped and at least one competition it enters gives skill points."""
   return (
     is_specialised(driver)
     and is_equipped(driver)
-    and any(get_competition_gains(driver).values())
+    and any(usable_competition_gains(driver).values())
   )

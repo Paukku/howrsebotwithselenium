@@ -11,13 +11,16 @@ from enum import Enum
 MAX_TRAINING_AGE_MONTHS = 24 * 12 + 10  # 24y10m
 MIN_ENERGY_FOR_ACTION = 50  # below this (percent) the horse is only cared for
 
+# The western competitions the bot uses (the others are not worth the energy)
+WESTERN_COMPETITIONS = {"trail-class", "barrel"}
+
 
 def age_in_months(age):
-  """'24y10m' -> 298 (foals count as 0)."""
-  if age == "foal":
-    return 0
-  years, months = age.rstrip("m").split("y")
-  return int(years) * 12 + int(months)
+    """'24y10m' -> 298 (foals count as 0)."""
+    if age == "foal":
+      return 0
+    years, months = age.rstrip("m").split("y")
+    return int(years) * 12 + int(months)
 
 
 class Action(Enum):
@@ -113,3 +116,18 @@ def choose_competition(gains):
     return None
   # On equal gains prefer the rainbow variant, it costs half the energy
   return max(totals, key=lambda name: (totals[name], name.endswith("-rainbow")))
+
+
+def usable_competitions(gains, specialization):
+  """Leave out the competitions that the bot does not enter.
+
+  A western horse only enters trail and barrel (and their rainbow variants), a
+  classic horse enters all competitions it can.
+  """
+  if specialization != "western":
+    return gains
+  return {
+    name: skills
+    for name, skills in gains.items()
+    if name.removesuffix("-rainbow") in WESTERN_COMPETITIONS
+  }
