@@ -12,7 +12,7 @@ MAX_TRAINING_AGE_MONTHS = 24 * 12 + 10  # 24y10m
 MIN_ENERGY_FOR_ACTION = 50  # below this (percent) the horse is only cared for
 
 # The western competitions the bot uses (the others are not worth the energy)
-WESTERN_COMPETITIONS = {"trail-class", "reining"}
+WESTERN_COMPETITIONS = {"trail-class", "barrel"}
 
 
 def age_in_months(age):
@@ -121,7 +121,7 @@ def choose_competition(gains):
 def usable_competitions(gains, specialization):
   """Leave out the competitions that the bot does not enter.
 
-  A western horse only enters trail and reining (and their rainbow variants), a
+  A western horse only enters trail and barrel (and their rainbow variants), a
   classic horse enters all competitions it can.
   """
   if specialization != "western":

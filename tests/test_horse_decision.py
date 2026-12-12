@@ -173,16 +173,15 @@ ALL_COMPETITIONS = {
 }
 
 
-def test_a_western_horse_only_enters_trail_and_reining():
+def test_a_western_horse_only_enters_trail_and_barrel():
     usable = usable_competitions(ALL_COMPETITIONS, "western")
-    assert set(usable) == {"trail-class", "trail-class-rainbow", "reining", "reining-rainbow"}
+    assert set(usable) == {"trail-class", "trail-class-rainbow", "barrel"}
 
 
 def test_the_competitions_that_give_more_do_not_matter_for_a_western_horse():
     usable = usable_competitions(ALL_COMPETITIONS, "western")
-    assert choose_competition(usable) == "reining-rainbow"  # not barrel, which gives more
-
-
+    assert choose_competition(usable) == "barrel"
+    
 def test_a_classic_horse_enters_every_competition_it_has():
     classic = {"saut": {"Este": 3.0}, "trot": {"Ravi": 4.0}}
     assert usable_competitions(classic, "classic") == classic

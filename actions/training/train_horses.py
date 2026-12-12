@@ -5,16 +5,15 @@ from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
 
 from actions.care.care_actions import (
-    feeding,
-    give_carrot,
-    give_water,
-    grooming,
-    sleeping,
-    stroke,
+  feeding,
+  give_carrot,
+  give_water,
+  grooming,
+  sleeping,
+  stroke,
 )
-from actions.care.care_utils import get_energy, set_automates
-from actions.care.center import move_to_stable
-from actions.care.care_utils import AGE_CELL, get_horse_age
+from actions.care.care_utils import AGE_CELL, get_energy, get_horse_age, set_automates
+from actions.care.center import check_done_stable, move_to_stable
 from actions.competitions.compete import run_compete
 from actions.training.horse_decision import (
   Action,
@@ -38,14 +37,24 @@ CARROT_SKILLS = {"ravi", "laukka", "este"}
 NEXT_HORSE_BUTTON = (By.ID, "nav-next")
 
 
-def run_training(driver, amount, horse_id, feed, owner):
+def run_training(driver, amount, horse_id, feed, done_stable):
   """Train `amount` horses, one action per horse, starting from horse_id.
 
   The horses are expected to be in age order (youngest first), so the run
   ends at the first horse that is 24y10m or older.
+
+  done_stable is the training.done_stable setting: the owner of the reserved stable
+  that fully trained horses go to, for how many days, and the most the bot may pay
+  for one place in equus (max_price). An optional budget is the most it may spend
+  in the whole run. The bot never pays more than what these allow.
+
   Returns the number of horses that were processed.
   """
   amount = int(amount)
+  check_done_stable(done_stable)  # a bad setting stops the run before anything is done
+  budget = done_stable.get("budget")
+  spent = 0
+
   driver.get("http://www.howrse.fi/elevage/chevaux/")
   sleep()
 
@@ -55,36 +64,48 @@ def run_training(driver, amount, horse_id, feed, owner):
   set_automates(driver, "training", enabled=True)
   set_automates(driver, "competition", enabled=True)
 
-  for i in range(amount):
-    print(f"=== Koulutus {i + 1}/{amount} ===")
-    state = read_state(driver)
-    print(
-      f"Tila: {driver.current_url} | ikä {state.age_months} kk | "
-      f"energia {state.energy} | "
-      f"koulutettavat: {state.trainable_skills} | "
-      f"alle maksimin: {state.incomplete_skills}"
-    )
-    plan = plan_horse(state)
-    print(f"Suunnitelma: {plan.action.value}, talli: {plan.move_to}, taito: {plan.skill}")
+  try:
+    for i in range(amount):
+      print(f"=== Koulutus {i + 1}/{amount} ===")
+      state = read_state(driver)
+      print(
+        f"Tila: {driver.current_url} | ikä {state.age_months} kk | "
+        f"energia {state.energy} | "
+        f"koulutettavat: {state.trainable_skills} | "
+        f"alle maksimin: {state.incomplete_skills}"
+      )
+      plan = plan_horse(state)
+      print(f"Suunnitelma: {plan.action.value}, talli: {plan.move_to}, taito: {plan.skill}")
 
-    if plan.action == Action.STOP:
-      print(f"Koulutus päättyi hevoseen {i + 1}/{amount} (24y10m): käsiteltiin {i} hevosta")
-      return i
+      if plan.action == Action.STOP:
+        print(f"Koulutus päättyi hevoseen {i + 1}/{amount} (24y10m): käsiteltiin {i} hevosta")
+        return i
 
-    if plan.move_to:
-      move_to_stable(driver, plan.move_to, owner=owner)
+      if plan.move_to == "done" and budget is not None:
+          if spent + done_stable["max_price"] > budget:
+            print(
+              f"Equus-budjetti {budget} ei riitä seuraavaan paikkaan "
+              f"(enintään {done_stable['max_price']}): lopetetaan hevoseen "
+              f"{i + 1}/{amount}, käsiteltiin {i} hevosta"
+            )
+            return i
 
-    grooming(driver)
-    run_action(driver, plan)
-    give_water(driver)
-    feeding(driver, feed=feed)
-    check_energy(driver)
-    sleeping(driver)
+      if plan.move_to:
+        spent += move_to_stable(driver, plan.move_to, done_stable=done_stable)
 
-    if i < amount - 1:
-      go_to_next_horse(driver)
+      grooming(driver)
+      run_action(driver, plan)
+      give_water(driver)
+      feeding(driver, feed=feed)
+      check_energy(driver)
+      sleeping(driver)
 
-  return amount
+      if i < amount - 1:
+        go_to_next_horse(driver)
+
+    return amount
+  finally:
+    print(f"Equusta käytetty tämän ajon aikana: {spent}")
 
 
 def go_to_next_horse(driver):
@@ -141,9 +162,9 @@ def train_skill(driver, skill):
 
 def check_need_carrot(driver):
   if get_energy(driver) < 99:
-    give_carrot(driver)
+      give_carrot(driver)
 
 
 def check_energy(driver):
   if get_energy(driver) < 20:
-    stroke(driver)
+      stroke(driver)

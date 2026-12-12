@@ -3,7 +3,7 @@
 
 import pytest
 
-from actions.training import compete
+from actions.competitions import compete
 
 TRAIL = {"Nopeus": 5.0}
 REINING = {"Laukka": 9.0}
