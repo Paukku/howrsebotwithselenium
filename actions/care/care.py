@@ -1,3 +1,4 @@
+import logging
 import json
 import random
 from pathlib import Path
@@ -20,6 +21,9 @@ from .divines_actions import (
 )
 from .divines_functions import close_popup_if_present, divine_competition
 
+logger = logging.getLogger(__name__)
+
+
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
 with open(BASE_DIR / "data" / "divines.json", encoding="utf-8") as f:
@@ -41,7 +45,7 @@ def take_care_horses(driver, feeding, horse, owner, skip_feeding):
     
     count += 1
     is_it_break += 1
-    print(count)
+    logger.info(count)
     break_after = check_break(break_after, is_it_break)
     driver.find_element(By.ID, "nav-next").click()
     sleep()
@@ -77,7 +81,7 @@ def take_care_one_horse(driver, feed, owner, skip_feeding):
   feeding(driver, feed, skip_feeding=skip_feeding)
   
 def do_divine_action(driver, divine_type):
-  print(divine_type)
+  logger.info(divine_type)
   action = DIVINE_ACTIONS.get(divine_type)
   reward = REWARD_BUTTONS.get(divine_type)
 
@@ -95,7 +99,7 @@ def randomNumberOfHorses():
 
 def check_break(break_after, is_it_break):
   if is_it_break == break_after:
-    print("tauko 5-50 sekuntia")
+    logger.info("tauko 5-50 sekuntia")
     random_wait()
     break_after = randomNumberOfHorses()
     return break_after
@@ -118,32 +122,32 @@ def handle_random_ufo(driver):
         )
       )
 
-    print("Random UFO löytyi.")
+    logger.info("Random UFO löytyi.")
 
     driver.execute_script("arguments[0].click();", ufo)
-    print("UFO klikattu. Odotetaan popupia.")
+    logger.info("UFO klikattu. Odotetaan popupia.")
 
     # Odotetaan että popup ilmestyy
     WebDriverWait(driver, 3).until(
       EC.visibility_of_element_located((By.ID, "ufoBoxPopup"))
     )
-    print("UFO-popup löytyi. Suljetaan.")
+    logger.info("UFO-popup löytyi. Suljetaan.")
 
     # Suljetaan popup ruksista
     driver.execute_script("""
       const btn = document.querySelector("#ufoBoxPopup .popupview__close");
       if (btn) btn.click();
     """)
-    print("Popupin sulkemista odotetaan.")
+    logger.info("Popupin sulkemista odotetaan.")
 
     WebDriverWait(driver, 3).until(
       EC.invisibility_of_element_located((By.ID, "ufoBoxPopup"))
     )
 
-    print("Random UFO käsitelty.")
+    logger.info("Random UFO käsitelty.")
 
   except TimeoutException:
     # UFOa ei tullut, jatketaan normaalisti
     pass
   except Exception as e:
-    print(f"Random UFO epäonnistui: {e}")
+    logger.warning(f"Random UFO epäonnistui: {e}")

@@ -1,3 +1,4 @@
+import logging
 import random
 from random import choice
 
@@ -27,6 +28,9 @@ from .care_utils import (
   click_button_by_id,
   click_button_by_text,
 )
+
+logger = logging.getLogger(__name__)
+
 
 POPUP_CLOSE_BUTTON = (By.CSS_SELECTOR, "#popupSpecialActionBox .popupview__close")
 SCRATCH_CARD = "[id^='divine-scratch-animation-']"
@@ -95,7 +99,7 @@ def take_japanese_ufo(driver):
     sleep()
 
   except Exception as e:
-    print(f"UFO action failed: {e}")
+    logger.warning(f"UFO action failed: {e}")
 
 def take_walk(driver, divineslider, divineSubmit, walk, hours):
   click_button_by_id(driver, f"boutonBalade-{walk}")
@@ -107,13 +111,13 @@ def select_walk_duration(driver, divineslider, divineSubmit, hours):
     divineslider
   )
   sleep()
-  print(f"slider id: {slider.get_attribute('id')}")
+  logger.info(f"slider id: {slider.get_attribute('id')}")
 
   value = hours * 2
-  print(f"divineslider: {divineslider}")
-  print(f"slider id: {slider.get_attribute('id')}")
-  print(f"divineSubmit: {divineSubmit}")
-  print(f"value: {value}")
+  logger.info(f"divineslider: {divineslider}")
+  logger.info(f"slider id: {slider.get_attribute('id')}")
+  logger.info(f"divineSubmit: {divineSubmit}")
+  logger.info(f"value: {value}")
   element = WebDriverWait(driver, 2).until(
     EC.element_to_be_clickable(
       (
@@ -154,7 +158,7 @@ def find_right_special_walk(driver):
     if "<b>+</b>" in tooltip:
       return walk
 
-  print("Oikeaa erikoislenkkiä ei löytynyt.")
+  logger.warning("Oikeaa erikoislenkkiä ei löytynyt.")
   return False
 
 def check_right_special_walk(driver):
@@ -171,7 +175,7 @@ def check_right_special_walk(driver):
       walk_id = walk.get_attribute("id")
       return walk_id.removeprefix("boutonBalade-")
 
-  print("Oikeaa erikoislenkkiä ei löytynyt.")
+  logger.warning("Oikeaa erikoislenkkiä ei löytynyt.")
   return False
 
 def click_outside_popup(driver):
@@ -184,13 +188,13 @@ def click_outside_popup(driver):
     sleep()
     return True
   except Exception as e:
-    print(f"Popupin sulkeminen epäonnistui: {e}")
+    logger.warning(f"Popupin sulkeminen epäonnistui: {e}")
 
   sleep()
 
 def divine_competition(driver):
   specialization = get_specialization(driver)
-  print(f"Divine kilpailu: {specialization}")
+  logger.info(f"Divine kilpailu: {specialization}")
 
   if specialization == "classic":
     competitions = [
@@ -211,9 +215,9 @@ def divine_competition(driver):
     ]
 
   else:
-    print("Ei erikoistumista → ei kisata")
+    logger.info("Ei erikoistumista → ei kisata")
     return
 
   competition = choice(competitions)
-  print(f"Suoritetaan divine kilpailu: {competition.__name__}")
+  logger.info(f"Suoritetaan divine kilpailu: {competition.__name__}")
   competition(driver, 6)

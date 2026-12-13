@@ -1,13 +1,16 @@
 import argparse
 import json
+import logging
 import sys
 
 from actions.blup.blup import run_blup
 from actions.care.care import take_care_horses
 from actions.training.train_horses import run_training
 from login import log_in
+from utils.logging_setup import save_screenshot, setup_logging
 from utils.random_time import sleep
 
+logger = logging.getLogger(__name__)
 
 def load_config(path):
   try:
@@ -32,7 +35,7 @@ def run_blup_task(driver, config):
 
 def run_care_task(driver, config):
   for account in config["accounts"]:
-    print(account["name"])
+    logger.info("Hoidetaan tilin hevoset: %s", account["name"])
     feeding = account.get("feeding")
     for horse in account["horses"]:
       take_care_horses(
@@ -98,12 +101,16 @@ def parse_args(argv=None):
   parser.add_argument(
     "-c", "--config", default="config.json", help="path to the config file"
   )
+  parser.add_argument(
+      "-v", "--verbose", action="store_true", help="show debug messages on the console"
+  )
   return parser.parse_args(argv)
 
 
 def main(argv=None):
   args = parse_args(argv)
   config = load_config(args.config)
+  setup_logging(verbose=args.verbose)
 
   if args.task:
     tasks = [t for t in TASKS if t in args.task]
@@ -111,13 +118,24 @@ def main(argv=None):
     tasks = [t for t in TASKS if is_enabled(config, t)]
 
   if not tasks:
-    print("No tasks to run. Enable tasks in the config or use --task.")
+    logger.warning("No tasks to run. Enable tasks in the config or use --task.")
     return 0
+  
+  logger.info("=== Ajo alkaa: %s ===", ", ".join(tasks))
 
   driver = log_in()
   try:
     for name in tasks:
+      logger.info("Tehtävä alkaa: %s", name)
       TASKS[name](driver, config)
+      logger.info("Tehtävä valmis: %s", name)
+  except KeyboardInterrupt:
+    logger.warning("Ajo keskeytettiin")
+    raise
+  except Exception:
+    logger.exception("Tehtävä epäonnistui")
+    save_screenshot(driver)
+    raise
   finally:
     driver.quit()
   return 0

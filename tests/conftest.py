@@ -50,6 +50,7 @@ class FakeDriver:
         self.refreshes = 0
         self.quits = 0
         self.visited = []
+        self.screenshots = []
 
     def find_elements(self, by, value):
         return list(self.elements.get((by, value), self.fallback))
@@ -68,6 +69,10 @@ class FakeDriver:
 
     def refresh(self):
         self.refreshes += 1
+
+    def save_screenshot(self, path):
+        self.screenshots.append(path)
+        return True
 
     def quit(self):
         self.quits += 1

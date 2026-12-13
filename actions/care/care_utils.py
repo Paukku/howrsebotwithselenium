@@ -1,3 +1,4 @@
+import logging
 import re
 
 from selenium.common.exceptions import NoSuchElementException, TimeoutException
@@ -7,6 +8,9 @@ from selenium.webdriver.support.ui import WebDriverWait
 
 from utils.random_time import sleep
 from utils.waits import click_when_ready, try_click
+
+logger = logging.getLogger(__name__)
+
 
 
 def click_button_by_id(driver, button_id, timeout=3):
@@ -18,7 +22,7 @@ def click_button_by_id(driver, button_id, timeout=3):
   """
   clicked = try_click(driver, (By.ID, button_id), timeout=timeout, use_js=True)
   if not clicked:
-    print(f"Painiketta ei voitu klikata: {button_id}")
+    logger.warning(f"Painiketta ei voitu klikata: {button_id}")
   return clicked
 
 def click_required_button_by_id(driver, button_id, timeout=3):

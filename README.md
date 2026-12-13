@@ -82,9 +82,14 @@ Both `.env` and `config.json` are listed in `.gitignore`. Never commit them.
 python main.py                       # run all tasks enabled in config.json
 python main.py --task blup care      # run only the given tasks (blup, care, training)
 python main.py --config other.json   # use a different config file
+python main.py -v                    # also show debug messages on the console
 ```
 
 Tasks always run in a fixed order, and the browser is closed when a run ends or fails.
+
+### Logs
+
+The console shows the progress of a run. Everything, including debug messages, is also written to `logs/howrsebot.log` (rotated, so it never grows without limit). A failed run logs the traceback and saves a screenshot of the page to `logs/`. The equus spent on stable places is logged for every booking and as a total at the end of a run. `logs/` is not committed.
 
 ### Configuration reference
 
@@ -154,20 +159,21 @@ GitHub Actions runs `ruff` and `pytest` on every push to `main` and on every pul
 ├── requirements.txt          # Runtime dependencies
 ├── requirements-dev.txt      # Adds pytest and ruff
 ├── ruff.toml, pytest.ini
+├── logs/                     # Log file and error screenshots (not committed)
 ├── .github/workflows/ci.yml  # ruff and pytest on every push and pull request
 ├── actions/
 │   ├── horse_utils.py        # Reading a horse's age
 │   ├── blup/                 # BLUP breeding automation and the breed schedules (data)
 │   ├── care/                 # Daily care, stables, divines
 │   ├── competitions/         # Entering competitions, closing error popups
-│       ├── compete.py        # The competition action
 │   └── training/
 │       ├── train_horses.py   # The training run
 │       ├── horse_decision.py # HorseState and plan_horse (pure, no browser)
 │       ├── state_readers.py  # Turns the page into a HorseState
+│       ├── compete.py        # The competition action
 │       └── training.py       # Walks and skill training buttons
 ├── data/divines.json
-├── utils/                    # Randomized delays, explicit-wait helpers, item checks
+├── utils/                    # Randomized delays, explicit-wait helpers, logging setup
 └── tests/
 ```
 
@@ -175,9 +181,9 @@ GitHub Actions runs `ruff` and `pytest` on every push to `main` and on every pul
 
 - [x] Command line interface and a testable training flow
 - [x] Unit tests and CI
-- [x] Western horses are used as they are (they must already be specialised and equipped). Equipping and specialising to western is not automated
-- [ ] Logging to a file instead of `print`
-- [x] A click helper that reports failure instead of swallowing errors
+- [ ] Western horses are used as they are (they must already be specialised and equipped). Equipping and specialising to western is not automated
+- [x] Logging to the console and a rotating file, with a screenshot on failure
+- [x] Click helpers that report failure instead of swallowing errors
 - [ ] Config validation for the `blup` and `accounts` sections (only `training.done_stable` is validated)
 - [ ] Stricter lint rules (for example no blind `except Exception`)
 - The BLUP breeding step is done by hand: the bot waits for Enter

@@ -1,5 +1,6 @@
 """Competitions (target: actions/competitions/competitions.py)."""
 
+import logging
 import time
 
 from selenium.common.exceptions import (
@@ -13,8 +14,16 @@ from selenium.webdriver.support.ui import WebDriverWait
 
 from utils.random_time import sleep
 
+logger = logging.getLogger(__name__)
+
+
 POPUP_ERROR = (By.CSS_SELECTOR, "td.errorContent")
-POPUP_CLOSE = (By.CSS_SELECTOR, ".errorsBox-icon a")
+POPUP_CLOSE = (
+    By.CSS_SELECTOR,
+    "[class*='popupview__close'], [class*='popupview'] [class*='close']",
+)
+ERROR_ICON = "./preceding-sibling::td[contains(@class, 'errorsBox-icon')]//a"
+CLOSE_LIKE = "[class*='close']"
 
 
 def close_error_popup(driver, timeout=1):
@@ -27,7 +36,7 @@ def close_error_popup(driver, timeout=1):
         return None
 
     message = popup.text.strip() or "(ei tekstiä)"
-    print(f"Howrse-virheilmoitus: {message}")
+    logger.warning(f"Howrse-virheilmoitus: {message}")
 
     close_buttons = [b for b in driver.find_elements(*POPUP_CLOSE) if b.is_displayed()]
     if not close_buttons:
@@ -73,20 +82,20 @@ def click_competition(driver, selectors, name, retry=True, max_wait=60):
             try:
                 button.click()
             except (ElementClickInterceptedException, StaleElementReferenceException):
-                print("Klikkaus ei onnistunut, yritetään uudelleen")
+                logger.warning("Klikkaus ei onnistunut, yritetään uudelleen")
             else:
                 sleep()
                 message = close_error_popup(driver)
                 if message:
-                    print(f"{name}: ilmoittautuminen epäonnistui: {message}")
+                    logger.warning(f"{name}: ilmoittautuminen epäonnistui: {message}")
                     return False
                 return True
         elif not retry:
-            print(f"{name}-kilpailua ei löytynyt: skipataan")
+            logger.warning(f"{name}-kilpailua ei löytynyt: skipataan")
             return False
 
         if time.monotonic() >= deadline:
-            print(f"{name}-kilpailua ei löytynyt {max_wait} sekunnissa: lopetetaan")
+            logger.warning(f"{name}-kilpailua ei löytynyt {max_wait} sekunnissa: lopetetaan")
             return False
         sleep()
 
@@ -99,7 +108,7 @@ def competition(driver, amount, selectors, name, retry=True, max_wait=60):
     """
     done = 0
     for i in range(amount):
-        print(f"{name} {i + 1}/{amount}")
+        logger.info(f"{name} {i + 1}/{amount}")
         if not click_competition(driver, selectors, name, retry, max_wait):
             break
         done += 1

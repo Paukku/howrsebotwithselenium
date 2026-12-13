@@ -1,5 +1,6 @@
 """The COMPETE action (target: actions/training/compete.py)."""
 
+import logging
 from actions.care.care_actions import do_task, equip_classic_gear, get_specialization
 from actions.competitions.competitions import competition
 from actions.care.care_utils import get_horse_age
@@ -10,6 +11,9 @@ from actions.training.state_readers import (
     is_equipped,
     usable_competition_gains,
 )
+
+logger = logging.getLogger(__name__)
+
 
 COMPETITIONS_PER_HORSE = 5
 
@@ -39,7 +43,7 @@ def prepare_for_competitions(driver):
     if specialization == "western":
         if is_equipped(driver):
             return True
-        print("Länsihevosen varustamista ei vielä tueta: ohitetaan kisat.")
+        logger.warning("Länsihevosen varustamista ei vielä tueta: ohitetaan kisat.")
         return False
 
     if specialization == "classic" and is_equipped(driver):
@@ -47,7 +51,7 @@ def prepare_for_competitions(driver):
 
     # Not specialised yet, or specialised but without gear
     if get_stable_gear_style(driver) != "classic":
-        print("Tallin varusteita ei tunnistettu klassisiksi: ohitetaan.")
+        logger.info("Tallin varusteita ei tunnistettu klassisiksi: ohitetaan.")
         return False
 
     # Specialises to classic if that is still needed, then equips the stable's gear
@@ -69,5 +73,5 @@ def compete(driver, times):
         return 0
 
     done = competition(driver, times, [f"a.competition-{best}"], best, max_wait=10)
-    print(f"Kisoja tehty {done}/{times} ({best})")
+    logger.info(f"Kisoja tehty {done}/{times} ({best})")
     return done

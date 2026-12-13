@@ -1,3 +1,4 @@
+import logging
 from selenium.webdriver.common.by import By
 
 from .care_actions import feeding, give_carrot, give_mash, give_water, grooming, stroke
@@ -8,6 +9,9 @@ from .divines_functions import (
   take_right_special_walk,
   take_walk,
 )
+
+logger = logging.getLogger(__name__)
+
 
 
 def solar_system_care(driver, horse, feed):
@@ -34,7 +38,7 @@ def special_walk_round(driver, horse):
     gauge_id = "block-alien-gauge"
 
   points_needed = get_points_needed(driver, gauge_id)
-  print(f"Points needed for {divine_type} divine: {points_needed}")
+  logger.info(f"Points needed for {divine_type} divine: {points_needed}")
   set_automates(driver, "walk", enabled=True)
 
   if points_needed < 9:

@@ -1,5 +1,6 @@
 """Training run for many horses (target: actions/training/train_horses.py)."""
 
+import logging
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
@@ -31,6 +32,9 @@ from actions.training.state_readers import (
 from actions.training.training import forest_walk, mountain_walk, select_auto_training
 from utils.random_time import short_sleep as sleep
 from utils.waits import click_when_ready
+
+logger = logging.getLogger(__name__)
+
 
 # These trainings need a full energy bar, so the horse gets a carrot first
 CARROT_SKILLS = {"ravi", "laukka", "este"}
@@ -66,24 +70,24 @@ def run_training(driver, amount, horse_id, feed, done_stable):
 
   try:
     for i in range(amount):
-      print(f"=== Koulutus {i + 1}/{amount} ===")
+      logger.info(f"=== Koulutus {i + 1}/{amount} ===")
       state = read_state(driver)
-      print(
+      logger.info(
         f"Tila: {driver.current_url} | ikä {state.age_months} kk | "
         f"energia {state.energy} | "
         f"koulutettavat: {state.trainable_skills} | "
         f"alle maksimin: {state.incomplete_skills}"
       )
       plan = plan_horse(state)
-      print(f"Suunnitelma: {plan.action.value}, talli: {plan.move_to}, taito: {plan.skill}")
+      logger.info(f"Suunnitelma: {plan.action.value}, talli: {plan.move_to}, taito: {plan.skill}")
 
       if plan.action == Action.STOP:
-        print(f"Koulutus päättyi hevoseen {i + 1}/{amount} (24y10m): käsiteltiin {i} hevosta")
+        logger.info(f"Koulutus päättyi hevoseen {i + 1}/{amount} (24y10m): käsiteltiin {i} hevosta")
         return i
 
       if plan.move_to == "done" and budget is not None:
           if spent + done_stable["max_price"] > budget:
-            print(
+            logger.info(
               f"Equus-budjetti {budget} ei riitä seuraavaan paikkaan "
               f"(enintään {done_stable['max_price']}): lopetetaan hevoseen "
               f"{i + 1}/{amount}, käsiteltiin {i} hevosta"
@@ -105,7 +109,7 @@ def run_training(driver, amount, horse_id, feed, done_stable):
 
     return amount
   finally:
-    print(f"Equusta käytetty tämän ajon aikana: {spent}")
+    logger.info(f"Equusta käytetty tämän ajon aikana: {spent}")
 
 
 def go_to_next_horse(driver):
@@ -141,7 +145,7 @@ def read_state(driver):
 
 def run_action(driver, plan):
   if plan.action == Action.CARE_ONLY:
-    print("Energiaa alle 50 %: vain hoito ja ruokinta.")
+    logger.info("Energiaa alle 50 %: vain hoito ja ruokinta.")
   elif plan.action == Action.FOREST_WALKS:
     forest_walk(driver)
   elif plan.action == Action.MOUNTAIN_WALKS:
