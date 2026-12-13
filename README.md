@@ -175,9 +175,9 @@ GitHub Actions runs `ruff` and `pytest` on every push to `main` and on every pul
 
 - [x] Command line interface and a testable training flow
 - [x] Unit tests and CI
-- [ ] Western horses are used as they are (they must already be specialised and equipped). Equipping and specialising to western is not automated
+- [x] Western horses are used as they are (they must already be specialised and equipped). Equipping and specialising to western is not automated
 - [ ] Logging to a file instead of `print`
-- [ ] A click helper that reports failure instead of swallowing errors
+- [x] A click helper that reports failure instead of swallowing errors
 - [ ] Config validation for the `blup` and `accounts` sections (only `training.done_stable` is validated)
 - [ ] Stricter lint rules (for example no blind `except Exception`)
 - The BLUP breeding step is done by hand: the bot waits for Enter
