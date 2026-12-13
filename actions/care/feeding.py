@@ -1,6 +1,10 @@
+import logging
 from selenium.webdriver.common.by import By
 
 from utils.random_time import short_sleep, sleep
+
+logger = logging.getLogger(__name__)
+
 
 
 def feed_horse(driver, full_oats=False):
@@ -19,7 +23,7 @@ def feed_horse(driver, full_oats=False):
     oat_amount = oat_target + 1
 
   if oat_current < oat_target or full_oats:
-    print(oat_amount)
+    logger.info(oat_amount)
     select_slider_value(driver, "oatsSlider", oat_amount)
     changed = True
   sleep()

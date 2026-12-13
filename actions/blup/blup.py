@@ -1,3 +1,4 @@
+import logging
 from actions.care.care_actions import (
   equip_classic_gear,
   feeding,
@@ -23,6 +24,9 @@ from ..training.training import (
   select_auto_training,
 )
 from .blup_utils import age_up, get_blup_days, get_horse_age, get_new_foal_id
+
+logger = logging.getLogger(__name__)
+
 
 # Tasks that take only the driver
 SIMPLE_TASKS = {
@@ -96,18 +100,18 @@ def run_blup(driver, amount, start_horse_id, feed, owner):
 
   for i in range(amount):
 
-    print(f"=== BLUP {i + 1}/{amount} ===")
-    print(f"Hevonen: {horse_id}")
+    logger.info(f"=== BLUP {i + 1}/{amount} ===")
+    logger.info(f"Hevonen: {horse_id}")
 
     blup_horse(driver, horse_id, feed, owner)
 
-    print(f"Hevonen {horse_id} BLUPATTU!")
+    logger.info(f"Hevonen {horse_id} BLUPATTU!")
 
     breed_horse(driver, horse_id)
 
     horse_id = get_new_foal_id(driver)
 
-    print(f"Seuraava BLUP-hevonen: {horse_id}")
+    logger.info(f"Seuraava BLUP-hevonen: {horse_id}")
 
 def breed_horse(driver, horse_id):
   input("Astuta ja saa uusi bluppi, mene uuden blupin sivuille ja ikäännytä 1v6kk. Sitten paina enter")
@@ -118,10 +122,10 @@ def prepare_foal(driver):
 
     age = get_horse_age(driver)
 
-    print(f"Varsan ikä: {age}")
+    logger.info(f"Varsan ikä: {age}")
 
     if age == "0y6m":
-      print("Varsan alkuvaihe valmis.")
+      logger.info("Varsan alkuvaihe valmis.")
       return
 
     if age not in ["foal", "0y2m", "0y4m"]:
@@ -138,12 +142,12 @@ def blup_horse(driver, horse_id, feed, owner):
     blup_days = get_blup_days(driver)
 
     if age == BLUP_END_AGE:
-      print("Hevonen saavutti 10 vuoden iän.")
+      logger.info("Hevonen saavutti 10 vuoden iän.")
       breed_horse(driver, horse_id)
       return
 
     if age not in blup_days:
-      print(f"Ikää {age} ei löydy BLUP_DAYS-listasta.")
+      logger.info(f"Ikää {age} ei löydy BLUP_DAYS-listasta.")
       return    
 
     blup_day(driver, blup_days, feed, owner)
@@ -152,7 +156,7 @@ def blup_day(driver, blup_days, feed, owner):
   age = get_horse_age(driver) 
 
   if age not in blup_days:
-    print(f"Ikää {age} ei löydy BLUP_DAYS-listasta.")
+    logger.info(f"Ikää {age} ei löydy BLUP_DAYS-listasta.")
     return
 
   # Hoito tehdään aina ensimmäisenä
@@ -161,7 +165,7 @@ def blup_day(driver, blup_days, feed, owner):
 
   # Päivän tehtävät oikeassa järjestyksessä
   for task in blup_days[age]:
-    print(f"Tehdään: {task}")
+    logger.info(f"Tehdään: {task}")
 
     run_task(driver, task, owner)
   give_water(driver)

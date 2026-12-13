@@ -1,3 +1,4 @@
+import logging
 from collections import Counter
 from selenium.common.exceptions import TimeoutException, WebDriverException
 from selenium.webdriver.common.by import By
@@ -6,6 +7,9 @@ from selenium.webdriver.support.ui import WebDriverWait
 from utils.items import has_item
 from utils.random_time import sleep, task_sleep
 from utils.waits import click_when_ready, try_click
+
+logger = logging.getLogger(__name__)
+
 
 REGISTRATION_LINK = (By.CSS_SELECTOR, "a[href*='centreInscription']")
 RESERVED_TAB = (By.CSS_SELECTOR, "#tab-box-reserve a")
@@ -147,11 +151,11 @@ def change_to_reserved_stable(driver, owner, days, max_price):
   check_stable_offer(owner, days, max_price)
 
   if not try_click(driver, REGISTRATION_LINK):
-    print("Hevonen on jo tallissa. Talliin laitto ohitetaan.")
+    logger.info("Hevonen on jo tallissa. Talliin laitto ohitetaan.")
     return 0
 
   click_when_ready(driver, RESERVED_TAB)
-  print(f"Haetaan varattua tallia: {owner!r}, {days} päivää, enimmäishinta {max_price} equusta")
+  logger.info(f"Haetaan varattua tallia: {owner!r}, {days} päivää, enimmäishinta {max_price} equusta")
 
   try:
     rows = find_owner_rows(driver, owner)
@@ -161,7 +165,7 @@ def change_to_reserved_stable(driver, owner, days, max_price):
     ) from error
 
   button, price = choose_place(rows, days, max_price)
-  print(f"Valittu {days} päivän paikka, hinta {price} equusta")
+  logger.info(f"Valittu {days} päivän paikka, hinta {price} equusta")
   button.click()
   sleep()
 

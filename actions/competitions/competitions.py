@@ -1,45 +1,147 @@
-"""Competitions (target: actions/competitions/competitions.py)."""
-
+import logging
 import time
 
 from selenium.common.exceptions import (
     ElementClickInterceptedException,
     StaleElementReferenceException,
     TimeoutException,
+    WebDriverException,
 )
+from selenium.webdriver import ActionChains
 from selenium.webdriver.common.by import By
+from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
 
 from utils.random_time import sleep
 
+logger = logging.getLogger(__name__)
+
 POPUP_ERROR = (By.CSS_SELECTOR, "td.errorContent")
-POPUP_CLOSE = (By.CSS_SELECTOR, ".errorsBox-icon a")
+# The close control of a popup. It is not necessarily a <button>, so any element counts: one
+# whose class has popupview__close, or one with "close" in its class inside a popupview.
+POPUP_CLOSE = (
+    By.CSS_SELECTOR,
+    "[class*='popupview__close'], [class*='popupview'] [class*='close']",
+)
+ERROR_ICON = "./preceding-sibling::td[contains(@class, 'errorsBox-icon')]//a"
+CLOSE_LIKE = "[class*='close']"
 
 
-def close_error_popup(driver, timeout=1):
-    """Close a Howrse error popup if one is shown. Returns its message, or None."""
+def short_reason(error):
+    """First line of a Selenium error, enough to see what blocked a click."""
+    text = str(error).strip()
+    return (text.splitlines()[0] if text else type(error).__name__)[:300]
+
+
+def find_error_popup(driver, timeout=1):
+    """Return the visible Howrse error message element, or None."""
     try:
-        popup = WebDriverWait(driver, timeout).until(
+        return WebDriverWait(driver, timeout).until(
             EC.visibility_of_element_located(POPUP_ERROR)
         )
     except TimeoutException:
         return None
 
-    message = popup.text.strip() or "(ei tekstiä)"
-    print(f"Howrse-virheilmoitus: {message}")
 
-    close_buttons = [b for b in driver.find_elements(*POPUP_CLOSE) if b.is_displayed()]
-    if not close_buttons:
-        raise RuntimeError(f"Virheilmoituksen sulkunappia ei löytynyt: {message}")
-
-    # The popup that was opened last is the topmost one
-    driver.execute_script("arguments[0].click();", close_buttons[-1])
+def error_is_gone(driver, timeout=2):
     try:
-        WebDriverWait(driver, 2).until(EC.invisibility_of_element_located(POPUP_ERROR))
-    except TimeoutException as error:
-        raise RuntimeError(f"Virheilmoitus ei sulkeutunut: {message}") from error
-    return message
+        WebDriverWait(driver, timeout).until(EC.invisibility_of_element_located(POPUP_ERROR))
+    except TimeoutException:
+        return False
+    return True
+
+
+def find_close_control(popup, levels=5):
+    """Look for a visible close control around the error text, nearest container first."""
+    container = popup
+    for _ in range(levels):
+        try:
+            container = container.find_element(By.XPATH, "..")
+        except WebDriverException:
+            return None  # reached the top of the page
+        for control in container.find_elements(By.CSS_SELECTOR, CLOSE_LIKE):
+            if control.is_displayed():
+                return control
+    return None
+
+
+def click_popup_close_button(driver, popup):
+    buttons = [b for b in driver.find_elements(*POPUP_CLOSE) if b.is_displayed()]
+    if not buttons:
+        raise LookupError("no popup close button")
+    # The popup that was opened last is the topmost one
+    driver.execute_script("arguments[0].click();", buttons[-1])
+
+
+def click_nearby_close_control(driver, popup):
+    control = find_close_control(popup)
+    if control is None:
+        raise LookupError("no close control near the message")
+    driver.execute_script("arguments[0].click();", control)
+
+
+def press_escape(driver, popup):
+    ActionChains(driver).send_keys(Keys.ESCAPE).perform()
+
+
+def click_error_icon(driver, popup):
+    icon = popup.find_element(By.XPATH, ERROR_ICON)
+    driver.execute_script("arguments[0].click();", icon)
+
+
+# The ways to close the message, in the order they are tried
+DISMISSALS = [
+    ("popup close button", click_popup_close_button),
+    ("close control near the message", click_nearby_close_control),
+    ("escape key", press_escape),
+    ("error icon", click_error_icon),
+]
+
+
+def describe_error_box(driver, popup):
+    """HTML around the error message, to see how it could be closed."""
+    return driver.execute_script(
+        "let e = arguments[0];"
+        "for (let i = 0; i < 5 && e.parentElement; i++) e = e.parentElement;"
+        "return e.outerHTML.slice(0, 2000);",
+        popup,
+    )
+
+
+def close_error_popup(driver, timeout=1):
+    """Close a Howrse error message if one is shown. Returns its text, or None.
+
+    Several ways to close it are tried in turn, and the page is reloaded as a last
+    resort. If the message cannot be closed at all, the error contains the HTML
+    around it so that the right way to close it can be found.
+    """
+    popup = find_error_popup(driver, timeout)
+    if popup is None:
+        return None
+
+    message = popup.text.strip() or "(ei tekstiä)"
+    logger.warning("Howrse-virheilmoitus: %s", message)
+
+    for name, dismiss in DISMISSALS:
+        try:
+            dismiss(driver, popup)
+        except (LookupError, WebDriverException):
+            continue  # this way does not exist on this page, try the next one
+        if error_is_gone(driver):
+            logger.info("Virheilmoitus suljettu: %s", name)
+            return message
+
+    driver.refresh()
+    if error_is_gone(driver, timeout=10):
+        logger.info("Virheilmoitus suljettu lataamalla sivu uudelleen")
+        return message
+
+    try:
+        html = describe_error_box(driver, popup)
+    except WebDriverException:
+        html = "(HTML:ää ei saatu luettua)"
+    raise RuntimeError(f"Virheilmoitusta ei saatu suljettua: {message}\n{html}")
 
 
 def find_visible(driver, selectors):
@@ -72,21 +174,21 @@ def click_competition(driver, selectors, name, retry=True, max_wait=60):
         if button is not None:
             try:
                 button.click()
-            except (ElementClickInterceptedException, StaleElementReferenceException):
-                print("Klikkaus ei onnistunut, yritetään uudelleen")
+            except (ElementClickInterceptedException, StaleElementReferenceException) as error:
+                logger.warning("Klikkaus ei onnistunut, yritetään uudelleen: %s", short_reason(error))
             else:
                 sleep()
                 message = close_error_popup(driver)
                 if message:
-                    print(f"{name}: ilmoittautuminen epäonnistui: {message}")
+                    logger.warning("%s: ilmoittautuminen epäonnistui: %s", name, message)
                     return False
                 return True
         elif not retry:
-            print(f"{name}-kilpailua ei löytynyt: skipataan")
+            logger.info("%s-kilpailua ei löytynyt: skipataan", name)
             return False
 
         if time.monotonic() >= deadline:
-            print(f"{name}-kilpailua ei löytynyt {max_wait} sekunnissa: lopetetaan")
+            logger.warning("%s-kilpailua ei löytynyt %s sekunnissa: lopetetaan", name, max_wait)
             return False
         sleep()
 
@@ -99,7 +201,7 @@ def competition(driver, amount, selectors, name, retry=True, max_wait=60):
     """
     done = 0
     for i in range(amount):
-        print(f"{name} {i + 1}/{amount}")
+        logger.info("%s %d/%d", name, i + 1, amount)
         if not click_competition(driver, selectors, name, retry, max_wait):
             break
         done += 1

@@ -1,3 +1,4 @@
+import logging
 from selenium.webdriver.common.by import By
 
 from actions.care.feeding import automated_feed, feed_horse
@@ -5,6 +6,9 @@ from utils.random_time import short_sleep as sleep
 from utils.waits import click_when_ready, try_click
 
 from .care_utils import click_button_by_id
+
+logger = logging.getLogger(__name__)
+
 
 
 def grooming(driver):
@@ -60,7 +64,7 @@ def equip_classic_gear(driver):
 
   # If the link never appears, the horse is probably already equipped
   if not try_click(driver, EQUIP_LINK):
-    print("Hevonen on mahdollisesti jo varustettu.")
+    logger.info("Hevonen on mahdollisesti jo varustettu.")
     return
 
   # From here on every step is required: a missing element raises

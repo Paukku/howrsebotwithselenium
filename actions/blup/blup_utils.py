@@ -1,3 +1,4 @@
+import logging
 import re
 
 from selenium.common.exceptions import StaleElementReferenceException
@@ -9,6 +10,9 @@ from utils.random_time import short_sleep
 from utils.waits import click_when_ready
 
 from .blup_days.blup_days import BLUP_DAYS
+
+logger = logging.getLogger(__name__)
+
 
 
 def age_up(driver):
@@ -22,7 +26,7 @@ def age_up(driver):
 
 def get_blup_days(driver):
   breed = get_horse_breed(driver)
-  print(breed)
+  logger.info(breed)
 
   if breed not in BLUP_DAYS:
     raise ValueError(f"Tuntematon rotu: {breed}")
@@ -38,13 +42,13 @@ def get_horse_breed(driver):
 def get_new_foal_id(driver):
 
   url = driver.current_url
-  print(f"Nykyinen URL: {url}")
+  logger.info(f"Nykyinen URL: {url}")
   match = re.search(r"[?&]id=(\d+)", url)
 
   if not match:
     raise ValueError(f"Hevosen ID:tä ei löytynyt URL-osoitteesta: {url}")
 
   horse_id = match.group(1)
-  print(f"Löydetty hevosen ID: {horse_id}")
+  logger.info(f"Löydetty hevosen ID: {horse_id}")
 
   return horse_id
