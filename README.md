@@ -1,256 +1,184 @@
 # HowrseBot
 
-HowrseBot is a Python-based browser automation project for automating
-repetitive horse-management tasks in the browser game Howrse.
+[![CI](https://github.com/Paukku/howrsebotwithselenium/actions/workflows/ci.yml/badge.svg)](https://github.com/Paukku/howrsebotwithselenium/actions/workflows/ci.yml)
+![Python 3.12](https://img.shields.io/badge/python-3.12-blue)
 
-The project was originally created as a practical programming project
-and has grown into a modular automation system. It uses Selenium
-WebDriver to interact with the game UI and separates horse care,
-training, competitions, breeding, and BLUP logic into dedicated modules.
+A Python / Selenium project that automates repetitive horse-management tasks in the browser game [Howrse](https://www.howrse.com/): daily care, training, competitions and BLUP breeding. It started as a tool for my own use and grew into a modular, configuration-driven project.
 
-> **Note:** This repository is primarily a portfolio/project example
-> demonstrating Python, Selenium, modular program design,
-> configuration-driven automation, and handling of dynamic web
-> interfaces.
+The part I am most happy with is how the training run is built: the browser code only reads the page and clicks, while every decision is made by a pure function that is covered by unit tests.
+
+> **Disclaimer:** This is a personal learning and portfolio project, not affiliated with or endorsed by Howrse or its operator. Automating a game may violate its terms of service and can lead to account restrictions. If you run this, you do so at your own risk and only on your own accounts. No credentials or account data are stored in this repository.
 
 ## Features
 
--   Automated horse care
-    -   Feeding
-    -   Grooming
-    -   Watering
-    -   Other daily care actions
--   Automated training and riding
-    -   Forest and mountain training
-    -   Skill-specific training
--   Automated competitions
-    -   Support for different competition variants
--   Automated BLUP process
-    -   Age-based training plans
-    -   Breed-specific BLUP schedules
-    -   Foal preparation
-    -   Aging
--   Breed-specific automation
-    -   Different BLUP schedules can be selected automatically based on
-        the horse's breed
--   Equipment management
-    -   Stable changes
-    -   Horse specialization
-    -   Equipment setup
--   Configuration-driven operation
-    -   Accounts and automation settings are kept outside the main logic
-    -   Training schedules are represented as data rather than
-        hard-coded into the main workflow
+- **Horse care:** feeding, grooming, watering and other daily care actions
+- **Training run:** one action per horse (walks, skill training, competitions or the daily task), chosen from the horse's current state
+- **Competitions:** classic competitions, and western trail and reining. The bot checks which competition still gives skill points and enters up to five times in one discipline. Special "rainbow" variants that are only visible on some days are used automatically
+- **BLUP workflow:** age-based training schedules per breed, stored as data
+- **Stables:** moves horses between stables, including a paid reserved stable with hard limits on the price and the total spending (see below)
+- **Divines:** each divine's own tasks and rewards, plus group-specific care routines
+- **Configuration-driven:** accounts and settings live outside the code
 
-## Technologies
+> The bot currently targets the **Finnish** version of Howrse, so selectors, breed names and schedule values (for example `"metsätalli"`) match the Finnish UI.
 
--   **Python**
--   **Selenium WebDriver**
--   **JSON**
--   Modular Python architecture
--   CSS selectors and XPath for browser interaction
+## How the training run works
 
-## Project structure
-The project is organized around actions and reusable utilities instead
-of putting the entire automation flow into one large file.
-```
-.
-├── main.py                  # Entry point
-├── login.py                 # Browser setup and login
-├── config.example.json      # Example configuration (copy to config.json)
-├── .env.example             # Example credentials file (copy to .env)
-├── requirements.txt
-├── actions/
-│   ├── blup/                # BLUP breeding automation
-│   │   ├── blup.py
-│   │   ├── blup_utils.py
-│   │   └── blup_days/       # Breed-specific BLUP schedules
-│   │       ├── blup_days.py
-│   │       ├── blup_days_akhaltekke.py
-│   │       ├── blup_days_holstein.py
-│   │       └── blup_days_lusitano.py
-│   ├── care/                # Daily horse care
-│   │   ├── care.py
-│   │   ├── care_actions.py
-│   │   ├── care_utils.py
-│   │   ├── center.py        # Select right stable for a horse
-│   │   ├── feeding.py
-│   │   ├── divines_actions.py   # Divines' own tasks and rewards
-│   │   ├── divines_care.py      # Custom care for divine groups
-│   │   └── divines_functions.py # Helpers (scratching, UFO catching)
-│   ├── competitions/
-│   │   └── competitions.py
-│   └── training/
-│       ├── training.py
-│       └── train_horses.py
-├── data/
-│   └── divines.json         # List of all Divines
-└── utils/
-    ├── items.py             # Check if horse have specific item
-    └── randomTime.py        # Randomized delays
+```mermaid
+flowchart LR
+    page["Horse page"] --> readers["State readers"]
+    readers --> state["HorseState"]
+    state --> plan["plan_horse (pure function)"]
+    plan --> executor["Executor (Selenium actions)"]
+    executor --> page
 ```
 
-The exact structure may evolve as the project is developed further.
+1. **Read:** small reader functions turn the page into a `HorseState` (age, energy, stable, walks left, trainable skills, competition gains, ...).
+2. **Decide:** `plan_horse(state)` returns a plan: a stable move (if needed) and exactly one action. It does not touch the browser, so every branch can be unit-tested in milliseconds.
+3. **Execute:** the executor runs the plan, then cares for the horse and moves to the next one.
 
-## BLUP automation
+What `plan_horse` decides, in order:
 
-One of the main parts of the project is the automated BLUP workflow.
+- A horse that is 24y 10m or older ends the run (horses are expected in age order, youngest first).
+- A horse with less than 50 % energy is only cared for.
+- A horse that is not in a stable is moved to a forest or mountain stable, depending on which walks still give skill points, or to the reserved "done" stable when there is nothing left to train.
+- Then one action: walks, training of the first unfinished skill, or competitions. Competitions give 5 entries in one discipline if that still gives skill points, otherwise only the daily task is done.
 
-Instead of hard-coding every training action directly into the BLUP
-algorithm, the schedule is represented as data:
+### Spending limits
 
-``` python
-BLUP_DAYS_LUSITANO = {
-    "0y6m": ["metsätalli"],
-    "1y6m": ["metsä"],
-    "3y0m": ["koulu"],
-    "3y10m": ["ravi"],
-    # ...
-}
-```
+The "done" stable is a reserved stable that costs equus (a paid in-game currency). The bot never spends more than the config allows:
 
-The correct schedule can then be selected according to the horse's
-breed:
-
-``` python
-BLUP_DAYS = {
-    "Holsteininhevonen": BLUP_DAYS_HOLSTEIN,
-    "Lusitano": BLUP_DAYS_LUSITANO,
-}
-```
-
-This keeps the automation logic separate from the actual training data
-and makes it easier to add new breeds or modify existing schedules.
-
-## Browser automation
-
-Selenium is used to interact with the web application.
-
-The project uses reusable helper functions for common interactions, for
-example:
-
-``` python
-click_divine_button(driver, button_id)
-click_button_by_text(driver, text)
-```
-
-Selectors are chosen according to the structure of the page, using IDs,
-CSS selectors, and XPath where appropriate.
-
-The automation also checks whether elements exist before attempting
-actions that may not be available in every horse's current state. This
-is important because the page can differ depending on whether a horse
-has already been trained, equipped, specialized, or otherwise processed.
-
-## Configuration-driven design
-
-Account-specific and game-specific values are kept in configuration
-files instead of being embedded throughout the code.
-
-This makes it possible to change settings without modifying the
-automation logic and reduces duplication.
-
-The project also uses structured data for things such as:
-
--   Horse IDs
--   Amounts of competitions
--   Breed-specific training schedules
--   Special cases in the BLUP process
--   Divine horse configuration
-
-## Handling special cases
-
-A significant part of the project is dealing with exceptions caused by
-the dynamic state of the game.
-
-For example, an action may need to behave differently when:
-
--   A horse is already equipped
--   A horse has already been specialized
--   A competition has a temporary variant available
--   A particular UI element is missing
--   A horse has reached a specific age
--   A breed requires a different BLUP strategy
-
-Rather than assuming that every page is identical, the automation checks
-the current state before continuing.
-
-## Why I built it
-
-I built HowrseBot as a practical way to develop my Python and automation
-skills.
-
-The project has given me experience with:
-
--   Breaking a larger problem into smaller modules
--   Designing reusable functions
--   Working with Selenium and dynamic web pages
--   Finding robust CSS and XPath selectors
--   Handling missing elements and different UI states
--   Separating configuration/data from application logic
--   Designing data-driven workflows
--   Debugging automation failures
--   Refactoring code as the project grows
-
-The project is particularly useful as a portfolio example because it has
-evolved organically: functionality was first implemented in a simple
-form and then refactored into a more maintainable architecture as new
-requirements appeared.
-
-## Development approach
-
-The project follows a gradual refactoring approach.
-
-As functionality has grown, responsibilities have been separated into
-dedicated modules. For example, the main BLUP workflow is kept
-relatively focused, while helper functions and breed-specific schedules
-are moved into their own modules.
-
-This makes the codebase easier to extend without turning the main
-workflow into a large collection of unrelated functions.
-
-## Future development
-
-Possible future improvements include:
-
--   More breed-specific BLUP schedules
--   Improved explicit waits instead of fixed delays
--   More robust error handling and recovery
--   Better logging
--   Automated tests for non-Selenium logic
--   More reusable abstractions for different competition types
--   Improved configuration validation
--   A clearer command-line interface for selecting automation tasks
-
-## Project status
-
-The project is an actively developed personal programming project. Its architecture and functionality are continuously being improved as new automation requirements arise.
-
+- it only clicks the price button for the configured number of days, and stops with an error if that price is above `max_price`
+- an optional `budget` limits the total of one run, and the run stops before a place that could exceed it
+- a paid booking is checked afterwards, and the settings are validated before the browser does anything
+- the total spent is printed at the end of every run, also after an error
 
 ## Getting started
 
 ### Requirements
-- Python 3.12 (or the version you tested with)
-- Google Chrome (or whichever browser `login.py` uses)
+
+- Python 3.12
+- Google Chrome
 
 ### Installation
+
 ```bash
 git clone https://github.com/Paukku/howrsebotwithselenium.git
 cd howrsebotwithselenium
 pip install -r requirements.txt
 ```
 
-### Configuration
-1. Copy `.env.example` to `.env` and fill in your credentials.
-2. Copy `config.example.json` to `config.json` and edit it (see the field reference below).
+Selenium 4.6+ downloads the matching browser driver automatically, so no manual driver setup is needed.
 
-Both files are listed in `.gitignore` and are never committed.
+### Configuration
+
+1. Copy `.env.example` to `.env` and fill in your credentials.
+2. Copy `config.example.json` to `config.json` and edit it (see the reference below).
+
+Both `.env` and `config.json` are listed in `.gitignore`. Never commit them.
 
 ### Running
-```bash
-python main.py
-```
-------------------------------------------------------------------------
 
-**Technologies demonstrated:** Python · Selenium · Web automation · JSON
-· Modular architecture · Data-driven design · Debugging · Refactoring
+```bash
+python main.py                       # run all tasks enabled in config.json
+python main.py --task blup care      # run only the given tasks (blup, care, training)
+python main.py --config other.json   # use a different config file
+```
+
+Tasks always run in a fixed order, and the browser is closed when a run ends or fails.
+
+### Configuration reference
+
+```json
+{
+  "accounts": [
+    {
+      "name": "your_username",
+      "feeding": "automated",
+      "horses": [{"id": 12345678, "amount": 1, "skip_feeding": false}]
+    }
+  ],
+  "blup": {
+    "enabled": true,
+    "horse_id": 12345678,
+    "amount": 1,
+    "feeding": "automated",
+    "own_stable_owner": "your_stable_owner"
+  },
+  "training": {
+    "enabled": true,
+    "horse_id": 12345678,
+    "amount": 1,
+    "feeding": "automated",
+    "done_stable": {"owner": "StableOwner", "days": 3, "max_price": 60, "budget": 120}
+  }
+}
+```
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `accounts[].name` | string | yes | Label shown in the output. Login uses the credentials in `.env` |
+| `accounts[].feeding` | string | no | Feeding mode, for example `"automated"` |
+| `accounts[].horses[].id` | int | yes | Horse ID |
+| `accounts[].horses[].amount` | int | yes | Number of horses |
+| `accounts[].horses[].skip_feeding` | bool | no | Skip feeding this horse |
+| `blup.enabled`, `training.enabled` | bool | yes | Run this section when no `--task` is given |
+| `blup.horse_id`, `training.horse_id` | int | yes | The horse the run starts from |
+| `blup.amount`, `training.amount` | int | yes | How many BLUP rounds, or how many horses to train |
+| `blup.feeding`, `training.feeding` | string | no | Feeding mode, for example `"automated"` |
+| `blup.own_stable_owner` | string | yes | Owner of the reserved stable used by the BLUP task `metsätalli` (a free place, booked for 60 days) |
+| `training.done_stable.owner` | string | yes | Owner of the reserved stable for fully trained horses, exactly as in the reserved list |
+| `training.done_stable.days` | int | yes | How long to book: 3, 10, 30 or 60 days |
+| `training.done_stable.max_price` | int | yes | Most to pay for one place, in equus. `0` means free places only |
+| `training.done_stable.budget` | int | no | Most to spend in one run, in equus. Without it only `max_price` applies |
+
+## Testing and CI
+
+```bash
+python -m pip install -r requirements-dev.txt
+python -m ruff check .
+python -m pytest
+```
+
+The tests need neither a browser nor an account. They use small fake page objects, and the fake pages follow real HTML copied from the game. They cover the decision logic (every branch, plus an exhaustive check of the stable rules), the page readers, popup handling, the stable and spending rules, the training loop, the BLUP schedules (every task in every schedule must be known) and the command line.
+
+GitHub Actions runs `ruff` and `pytest` on every push to `main` and on every pull request.
+
+## Project structure
+
+```
+.
+├── main.py                   # Command line entry point
+├── login.py                  # Browser setup and login
+├── config.example.json       # Example configuration (copy to config.json)
+├── .env.example              # Example credentials (copy to .env)
+├── requirements.txt          # Runtime dependencies
+├── requirements-dev.txt      # Adds pytest and ruff
+├── ruff.toml, pytest.ini
+├── .github/workflows/ci.yml  # ruff and pytest on every push and pull request
+├── actions/
+│   ├── horse_utils.py        # Reading a horse's age
+│   ├── blup/                 # BLUP breeding automation and the breed schedules (data)
+│   ├── care/                 # Daily care, stables, divines
+│   ├── competitions/         # Entering competitions, closing error popups
+│   └── training/
+│       ├── train_horses.py   # The training run
+│       ├── horse_decision.py # HorseState and plan_horse (pure, no browser)
+│       ├── state_readers.py  # Turns the page into a HorseState
+│       ├── compete.py        # The competition action
+│       └── training.py       # Walks and skill training buttons
+├── data/divines.json
+├── utils/                    # Randomized delays, explicit-wait helpers, item checks
+└── tests/
+```
+
+## Known limitations and roadmap
+
+- [x] Command line interface and a testable training flow
+- [x] Unit tests and CI
+- [ ] Western horses are used as they are (they must already be specialised and equipped). Equipping and specialising to western is not automated
+- [ ] Logging to a file instead of `print`
+- [ ] A click helper that reports failure instead of swallowing errors
+- [ ] Config validation for the `blup` and `accounts` sections (only `training.done_stable` is validated)
+- [ ] Stricter lint rules (for example no blind `except Exception`)
+- The BLUP breeding step is done by hand: the bot waits for Enter
+- Selectors depend on the game's HTML, so a change in the game can break the bot until the selectors are updated
