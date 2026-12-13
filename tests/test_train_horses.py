@@ -5,6 +5,8 @@ The work on the page is replaced with recorders, so these tests check the order 
 steps and the decisions: what is done for which horse, and how much may be spent.
 """
 
+import logging
+
 import pytest
 
 from actions.training import train_horses
@@ -109,14 +111,15 @@ def test_a_horse_with_little_energy_is_only_cared_for(start):
     assert "feeding" in events and "sleeping" in events
 
 
-def test_the_run_ends_at_the_first_horse_that_is_old_enough(start, capsys):
+def test_the_run_ends_at_the_first_horse_that_is_old_enough(start, caplog):
+    caplog.set_level(logging.INFO)
     young = horse_state(in_center=True, stable="forest", forest_walks_left=True)
 
     result, events, _ = start([young, OLD_HORSE, young], amount=3)
 
     assert result == 1  # one horse was processed
     assert events.count("sleeping") == 1
-    assert "käsiteltiin 1 hevosta" in capsys.readouterr().out
+    assert "käsiteltiin 1 hevosta" in caplog.text
 
 
 # --- the done stable and the money
@@ -129,10 +132,11 @@ def test_a_fully_trained_horse_is_moved_with_the_done_stable_setting(start):
     assert result == 1
 
 
-def test_the_spending_of_the_run_is_added_up_and_shown(start, capsys):
+def test_the_spending_of_the_run_is_added_up_and_shown(start, caplog):
+    caplog.set_level(logging.INFO)
     start([FULLY_TRAINED, FULLY_TRAINED], price=600)
 
-    assert "Equusta käytetty tämän ajon aikana: 1200" in capsys.readouterr().out
+    assert "Equusta käytetty tämän ajon aikana: 1200" in caplog.text
 
 
 def test_without_a_budget_every_horse_gets_its_place(start):
@@ -144,7 +148,8 @@ def test_without_a_budget_every_horse_gets_its_place(start):
     ] * 3
 
 
-def test_the_run_stops_before_a_place_that_could_exceed_the_budget(start, capsys):
+def test_the_run_stops_before_a_place_that_could_exceed_the_budget(start, caplog):
+    caplog.set_level(logging.INFO)
     setting = {**DONE_STABLE, "budget": 1000}
 
     result, events, _ = start([FULLY_TRAINED] * 3, done_stable=setting, price=600)
@@ -152,9 +157,10 @@ def test_the_run_stops_before_a_place_that_could_exceed_the_budget(start, capsys
     moves = [e for e in events if isinstance(e, tuple) and e[0] == "move"]
     assert len(moves) == 1  # 600 spent, and 600 + 600 would be above 1000
     assert result == 1
-    out = capsys.readouterr().out
-    assert "budjetti" in out
-    assert "Equusta käytetty tämän ajon aikana: 600" in out
+    assert "budjetti" in caplog.text
+    assert "Equusta käytetty tämän ajon aikana: 600" in caplog.text
+    # Stopping because of the budget is a warning, the final total is plain information
+    assert any(r.levelno == logging.WARNING and "budjetti" in r.getMessage() for r in caplog.records)
 
 
 def test_horses_that_do_not_need_the_done_stable_ignore_the_budget(start):

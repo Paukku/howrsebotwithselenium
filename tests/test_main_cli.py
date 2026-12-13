@@ -8,6 +8,13 @@ import pytest
 import main
 
 
+@pytest.fixture(autouse=True)
+def no_log_files_or_screenshots(monkeypatch):
+    """Keep these tests from creating logs/ in the working directory."""
+    monkeypatch.setattr(main, "setup_logging", lambda *args, **kwargs: None, raising=False)
+    monkeypatch.setattr(main, "save_screenshot", lambda *args, **kwargs: None, raising=False)
+
+
 def write_config(tmp_path, config):
     path = tmp_path / "config.json"
     path.write_text(json.dumps(config), encoding="utf-8")
@@ -154,3 +161,49 @@ def test_the_browser_is_closed_after_a_successful_run(tmp_path, monkeypatch, mak
     main.main(["--task", "care", "--config", config])
 
     assert driver.quits == 1
+
+
+# --- logging
+
+
+def test_verbose_is_off_by_default_and_can_be_switched_on():
+    assert main.parse_args([]).verbose is False
+    assert main.parse_args(["-v"]).verbose is True
+    assert main.parse_args(["--verbose"]).verbose is True
+
+
+def test_logging_is_set_up_with_the_verbose_option(tmp_path, monkeypatch, make_driver):
+    calls = []
+    monkeypatch.setattr(main, "setup_logging", lambda verbose=False, **kwargs: calls.append(verbose))
+    record_tasks(monkeypatch, [])
+    monkeypatch.setattr(main, "log_in", make_driver)
+    config = write_config(tmp_path, {})
+
+    main.main(["--task", "care", "--config", config])
+    main.main(["--task", "care", "-v", "--config", config])
+
+    assert calls == [False, True]
+
+
+def test_a_failed_run_is_logged_with_its_traceback_and_leaves_a_screenshot(
+    tmp_path, monkeypatch, make_driver, caplog
+):
+    first = list(main.TASKS)[0]
+
+    def failing_task(driver, config):
+        raise RuntimeError("boom")
+
+    monkeypatch.setitem(main.TASKS, first, failing_task)
+    driver = make_driver()
+    monkeypatch.setattr(main, "log_in", lambda: driver)
+    taken = []
+    monkeypatch.setattr(main, "save_screenshot", lambda d: taken.append(d))
+    config = write_config(tmp_path, {})
+
+    with pytest.raises(RuntimeError):
+        main.main(["--task", first, "--config", config])
+
+    assert taken == [driver]
+    errors = [r for r in caplog.records if r.levelname == "ERROR"]
+    assert len(errors) == 1
+    assert errors[0].exc_info is not None  # the traceback is in the log
