@@ -1,8 +1,4 @@
-"""Walks and training actions (target: actions/training/training.py)."""
-from selenium.webdriver.common.by import By
-
-from actions.care.care_utils import click_button_by_id
-from utils.waits import click_when_ready
+from actions.care.care_utils import click_button_by_id, click_required_button_by_id
 
 # Skill name -> the word the horse page uses in its element ids:
 #   label cell:      f"{word}Label"            (e.g. enduranceLabel)
@@ -19,20 +15,21 @@ SKILLS = {
 
 
 def forest_walk(driver):
-  click_button_by_id(driver, button_id="boutonBalade-foret")
-  click_button_by_id(driver, button_id="boutonBalade-foret-rainbow")
+  click_required_button_by_id(driver, "boutonBalade-foret")
+  click_button_by_id(driver, "boutonBalade-foret-rainbow")  # not always there
 
 
 def mountain_walk(driver):
-  click_button_by_id(driver, button_id="boutonBalade-montagne")
+  click_required_button_by_id(driver, "boutonBalade-montagne")
 
 
 def beach_walk(driver):
-  click_button_by_id(driver, button_id="boutonBalade-plage")
+  click_required_button_by_id(driver, "boutonBalade-plage")
 
 
 def select_auto_training(driver, training):
-    if training not in SKILLS:
-        raise ValueError(f"Tuntematon koulutus: {training}")
-    button = (By.ID, f"training-{SKILLS[training]}-submit")
-    click_when_ready(driver, button, timeout=3, use_js=True)
+  if training not in SKILLS:
+    raise ValueError(f"Tuntematon koulutus: {training}")
+  # Raises TimeoutException naming the button if it is missing, for example when the
+  # training is already finished, instead of skipping it silently.
+  click_required_button_by_id(driver, f"training-{SKILLS[training]}-submit")
