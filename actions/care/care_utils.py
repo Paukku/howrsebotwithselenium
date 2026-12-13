@@ -1,30 +1,49 @@
 import re
 
-from selenium.common.exceptions import NoSuchElementException
+from selenium.common.exceptions import NoSuchElementException, TimeoutException
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
 
 from utils.random_time import sleep
-from utils.waits import try_click
+from utils.waits import click_when_ready, try_click
 
 
-def click_button_by_id(driver, button_id):
+def click_button_by_id(driver, button_id, timeout=3):
+  """Click a button that may legitimately be missing, for example when the action is done.
+
+  Returns True if the button was clicked and False if it did not become clickable in
+  time. Any other error is not hidden. Use click_required_button_by_id for a button
+  that has to be there.
+  """
+  clicked = try_click(driver, (By.ID, button_id), timeout=timeout, use_js=True)
+  if not clicked:
+    print(f"Painiketta ei voitu klikata: {button_id}")
+  return clicked
+
+def click_required_button_by_id(driver, button_id, timeout=3):
+  """Click a button that has to be there. Raises TimeoutException naming the button."""
   try:
-    button = WebDriverWait(driver, 3).until(
-      EC.element_to_be_clickable(
-        (By.ID, button_id)
-      )
-    )
+    click_when_ready(driver, (By.ID, button_id), timeout=timeout, use_js=True)
+  except TimeoutException as error:
+    raise TimeoutException(
+      f"Painike {button_id!r} ei tullut klikattavaksi {timeout} sekunnissa"
+    ) from error
 
-    driver.execute_script(
-      "arguments[0].click();",
-      button
-    )
-    sleep()
+def change_specialization(driver):
+  """Change the horse's specialisation to western. Every step has to work."""
+  # 1. Open the action menu
+  click_when_ready(driver, (By.CSS_SELECTOR, "div.options-button button"))
 
-  except Exception as e:
-    print(f"Divine action failed {button_id}: {e}")
+  # 2. Open "Muokkaa profiilia"
+  if not click_link_by_text(driver, "Muokkaa profiilia"):
+    raise RuntimeError("Linkkiä 'Muokkaa profiilia' ei löytynyt: lajinvaihto ei onnistu")
+
+  # 3. Choose western riding
+  click_required_button_by_id(driver, "horseNameRespecialisationWestern")
+
+  # 4. Confirm the change
+  click_when_ready(driver, (By.CSS_SELECTOR, "#horseName button[type='submit']"))
 
 def click_button_by_text(driver, text):
   try:
@@ -95,54 +114,3 @@ def parse_age(text):
 def get_horse_age(driver):
   cell = WebDriverWait(driver, 10).until(EC.visibility_of_element_located(AGE_CELL))
   return parse_age(cell.text)
-
-def change_specialization(driver):
-
-  # 1. Avaa toimintovalikko
-  driver.find_element(
-    By.CSS_SELECTOR,
-    "div.options-button button"
-  ).click()
-
-  sleep()
-
-  # 2. Avaa Muokkaa profiilia
-  click_link_by_text(
-    driver,
-    "Muokkaa profiilia"
-  )
-
-  sleep()
-
-  # 3. Valitse Lännenratsastus
-  click_button_by_id(
-    driver,
-    "horseNameRespecialisationWestern"
-  )
-
-  sleep()
-
-  # 4. Vahvista muutos
-  driver.find_element(
-    By.CSS_SELECTOR,
-    "#horseName button[type='submit']"
-  ).click()
-
-  sleep()
-
-
-  walk = driver.find_element(By.ID, "boutonBalade-foret")
-  tooltip = walk.get_attribute("data-tooltip")
-
-  if "<b>+</b>" in tooltip:
-    walk.click()
-    sleep()
-    return
-
-  walk = driver.find_element(By.ID, "boutonBalade-montagne")
-  tooltip = walk.get_attribute("data-tooltip")
-
-  if "<b>+</b>" in tooltip:
-    walk.click()
-    sleep()
-    return
