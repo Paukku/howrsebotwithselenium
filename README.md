@@ -160,11 +160,11 @@ GitHub Actions runs `ruff` and `pytest` on every push to `main` and on every pul
 │   ├── blup/                 # BLUP breeding automation and the breed schedules (data)
 │   ├── care/                 # Daily care, stables, divines
 │   ├── competitions/         # Entering competitions, closing error popups
+│       ├── compete.py        # The competition action
 │   └── training/
 │       ├── train_horses.py   # The training run
 │       ├── horse_decision.py # HorseState and plan_horse (pure, no browser)
 │       ├── state_readers.py  # Turns the page into a HorseState
-│       ├── compete.py        # The competition action
 │       └── training.py       # Walks and skill training buttons
 ├── data/divines.json
 ├── utils/                    # Randomized delays, explicit-wait helpers, item checks
