@@ -155,7 +155,7 @@ def get_competition_gains(driver):
 def usable_competition_gains(driver):
     """The gains of the competitions this horse is allowed to enter.
 
-    A western horse only enters trail and reining, see usable_competitions.
+    A western horse only enters trail and barrel, see usable_competitions.
     """
     return usable_competitions(get_competition_gains(driver), get_specialization(driver))
 
