@@ -35,7 +35,7 @@ def horse(monkeypatch):
   def show(specialization=None, equipped=True, gear_style="classic", gains=None, can_compete=True):
     monkeypatch.setattr(compete, "get_specialization", lambda driver: specialization)
     monkeypatch.setattr(compete, "is_equipped", lambda driver: equipped)
-    monkeypatch.setattr(compete, "get_stable_gear_style", lambda driver: gear_style)
+    monkeypatch.setattr(compete, "get_stable_gear_items", lambda driver: gear_style)
     monkeypatch.setattr(compete, "can_compete_for_skills", lambda driver: can_compete)
     monkeypatch.setattr(compete, "usable_competition_gains", lambda driver: gains or {})
 

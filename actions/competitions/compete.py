@@ -7,7 +7,7 @@ from actions.care.care_utils import get_horse_age
 from actions.training.horse_decision import choose_competition
 from actions.training.state_readers import (
     can_compete_for_skills,
-    get_stable_gear_style,
+    get_stable_gear_items,
     is_equipped,
     usable_competition_gains,
 )
@@ -50,7 +50,7 @@ def prepare_for_competitions(driver):
         return True
 
     # Not specialised yet, or specialised but without gear
-    if get_stable_gear_style(driver) != "classic":
+    if get_stable_gear_items(driver) != "classic":
         logger.info("Tallin varusteita ei tunnistettu klassisiksi: ohitetaan.")
         return False
 

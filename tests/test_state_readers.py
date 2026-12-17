@@ -146,16 +146,59 @@ def test_get_stable_is_none_when_the_horse_is_not_in_a_center(make_driver):
     assert sr.get_stable(make_driver()) is None
 
 
-def test_gear_style_is_classic_when_the_saddle_image_says_so(make_driver, make_element):
-    src = "//www.howrse.fi/media/equideo/image//produits/20/selle-classique-3x_v1713961017.png"
-    driver = make_driver(fallback=[make_element({"src": src})])
-    assert sr.get_stable_gear_style(driver) == "classic"
+IMAGES = "//www.howrse.fi/media/equideo/image//produits/20/"
 
 
-def test_gear_style_is_none_when_unknown_or_missing(make_driver, make_element):
-    unknown = make_element({"src": "//www.howrse.fi/media/produits/selle-something-3x_v1.png"})
-    assert sr.get_stable_gear_style(make_driver(fallback=[unknown])) is None
-    assert sr.get_stable_gear_style(make_driver()) is None
+def gear_driver(make_driver, make_element, *names):
+    return make_driver(fallback=[make_element({"src": IMAGES + name}) for name in names])
+
+
+def test_the_classic_gear_of_a_stable_is_read_part_by_part(make_driver, make_element):
+    driver = gear_driver(
+        make_driver,
+        make_element,
+        "selle-classique-3x_v1713961017.png",
+        "bride-classique-3x_v1713961017.png",
+        "tapis-classique-1x_v1713961017.png",
+        "bonnet-1x_v1713961017.png",  # the other gear is not needed
+    )
+
+    assert sr.get_stable_gear_items(driver) == {
+        "saddle": "classic",
+        "bridle": "classic",
+        "pad": "classic",
+    }
+
+
+def test_the_western_gear_of_a_stable_is_recognised(make_driver, make_element):
+    driver = gear_driver(
+        make_driver,
+        make_element,
+        "selle-western-3x_v1713961017.png",
+        "bride-western-3x_v1713961017.png",
+        "tapis-western-1x_v1713961017.png",
+    )
+
+    assert sr.get_stable_gear_items(driver) == {
+        "saddle": "western",
+        "bridle": "western",
+        "pad": "western",
+    }
+
+
+def test_a_style_that_is_not_recognised_is_unknown_and_not_classic(make_driver, make_element):
+    driver = gear_driver(
+        make_driver,
+        make_element,
+        "selle-something-3x_v1.png",
+        "bride-classique-3x_v1.png",
+    )
+
+    assert sr.get_stable_gear_items(driver) == {"saddle": "unknown", "bridle": "classic"}
+
+
+def test_a_stable_without_gear_offers_nothing(make_driver):
+    assert sr.get_stable_gear_items(make_driver()) == {}
 
 
 # --- competitions
@@ -205,13 +248,13 @@ def test_can_compete_for_skills_needs_specialisation_gear_and_gains(
 
 
 WESTERN_GAINS = {
-    "barrel": {"Nopeus": 20.0},
+    "barrel": {},
     "trail-class": {},
-    "reining": {},
+    "reining": {"Nopeus": 20.0},
 }
 
 
-def test_a_western_horse_cannot_compete_for_skills_that_only_barrel_gives(
+def test_a_western_horse_cannot_compete_for_skills_that_only_reining_gives(
     monkeypatch, make_driver
 ):
     monkeypatch.setattr(sr, "is_specialised", lambda d: True)
@@ -219,7 +262,7 @@ def test_a_western_horse_cannot_compete_for_skills_that_only_barrel_gives(
     monkeypatch.setattr(sr, "get_specialization", lambda d: "western")
     monkeypatch.setattr(sr, "get_competition_gains", lambda d: WESTERN_GAINS)
 
-    assert sr.can_compete_for_skills(make_driver()) is True
+    assert sr.can_compete_for_skills(make_driver()) is False
 
 
 def test_a_western_horse_can_compete_when_trail_or_barrel_gives_skills(monkeypatch, make_driver):
