@@ -13,7 +13,7 @@ The part I am most happy with is how the training run is built: the browser code
 
 - **Horse care:** feeding, grooming, watering and other daily care actions
 - **Training run:** one action per horse (walks, skill training, competitions or the daily task), chosen from the horse's current state
-- **Competitions:** classic competitions, and western trail and reining. The bot checks which competition still gives skill points and enters up to five times in one discipline. Special "rainbow" variants that are only visible on some days are used automatically
+- **Competitions:** training horses are made western (specialisation and gear, see below) and enter trail or reining. The bot checks which of them still gives skill points and enters up to five times in one discipline. Special "rainbow" variants that are only visible on some days are used automatically
 - **BLUP workflow:** age-based training schedules per breed, stored as data
 - **Stables:** moves horses between stables, including a paid reserved stable with hard limits on the price and the total spending (see below)
 - **Divines:** each divine's own tasks and rewards, plus group-specific care routines
@@ -42,6 +42,16 @@ What `plan_horse` decides, in order:
 - A horse with less than 50 % energy is only cared for.
 - A horse that is not in a stable is moved to a forest or mountain stable, depending on which walks still give skill points, or to the reserved "done" stable when there is nothing left to train.
 - Then one action: walks, training of the first unfinished skill, or competitions. Competitions give 5 entries in one discipline if that still gives skill points, otherwise only the daily task is done.
+
+### Making a horse western
+
+Before a horse competes it has to be specialised in western riding with its gear on. The bot decides one step at a time and reads the page again after each step:
+
+- western with gear on: nothing to do
+- classic with gear on: change the specialisation to western
+- not specialised: if the stable offers all three parts (saddle, saddle pad and bridle) as classic gear, specialise to classic, equip, then change to western (the gear stays on); if it offers western gear, specialise to western and then equip
+- classic or western without gear: the stable's gear of the matching kind is equipped (a classic horse is changed to western after that)
+- anything unclear (missing parts, gear that is not recognised) or a step that fails: the horse does not compete, only the daily task is done, and the reason is logged. The bot never stops to ask anything
 
 ### Spending limits
 
@@ -171,6 +181,8 @@ GitHub Actions runs `ruff` and `pytest` on every push to `main` and on every pul
 │       ├── horse_decision.py # HorseState and plan_horse (pure, no browser)
 │       ├── state_readers.py  # Turns the page into a HorseState
 │       ├── compete.py        # The competition action
+│       ├── specialisation.py # Making a horse western, step by step
+│       ├── specialisation_plan.py # Which step comes next (pure, no browser)
 │       └── training.py       # Walks and skill training buttons
 ├── data/divines.json
 ├── utils/                    # Randomized delays, explicit-wait helpers, logging setup
@@ -181,7 +193,6 @@ GitHub Actions runs `ruff` and `pytest` on every push to `main` and on every pul
 
 - [x] Command line interface and a testable training flow
 - [x] Unit tests and CI
-- [ ] Western horses are used as they are (they must already be specialised and equipped). Equipping and specialising to western is not automated
 - [x] Logging to the console and a rotating file, with a screenshot on failure
 - [x] Click helpers that report failure instead of swallowing errors
 - [ ] Config validation for the `blup` and `accounts` sections (only `training.done_stable` is validated)

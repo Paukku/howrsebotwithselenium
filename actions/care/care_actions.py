@@ -9,7 +9,10 @@ from .care_utils import click_button_by_id
 
 logger = logging.getLogger(__name__)
 
-
+SPECIALISE_WESTERN = (By.CSS_SELECTOR, "#specialisationWestern button[type='submit']")
+# The gear ids on the equip page differ only in this word, for example modele-selle-classique-3x
+# and modele-selle-western-3x
+GEAR_WORDS = {"classic": "classique", "western": "western"}
 
 def grooming(driver):
   click_button_by_id(driver, "boutonPanser")
@@ -58,27 +61,41 @@ SADDLE_TAB = (By.XPATH, "//div[contains(@class, 'type')][normalize-space()='Satu
 BRIDLE_TAB = (By.XPATH, "//div[contains(@class, 'type')][normalize-space()='Suitset']")
 CONFIRM_GEAR = (By.XPATH, "//button[normalize-space()='Vahvista varusteet']")
 
-def equip_classic_gear(driver):
-  # Optional step: only present for some horses
-  try_click(driver, SPECIALISATION_SUBMIT)
+def equip_gear(driver, style):
+  """Equip the free gear of the stable: saddle pad, saddle and bridle of the given style."""
+  word = GEAR_WORDS[style]
 
   # If the link never appears, the horse is probably already equipped
   if not try_click(driver, EQUIP_LINK):
-    logger.info("Hevonen on mahdollisesti jo varustettu.")
-    return
+      logger.info("Hevonen on mahdollisesti jo varustettu")
+      return
 
   # From here on every step is required: a missing element raises
   # TimeoutException instead of confirming incomplete gear.
-  click_when_ready(driver, (By.ID, "modele-tapis-classique-1x"), use_js=True)
+  click_when_ready(driver, (By.ID, f"modele-tapis-{word}-1x"), use_js=True)
 
   click_when_ready(driver, SADDLE_TAB)
-  click_when_ready(driver, (By.ID, "modele-selle-classique-3x"), use_js=True)
+  click_when_ready(driver, (By.ID, f"modele-selle-{word}-3x"), use_js=True)
 
   click_when_ready(driver, BRIDLE_TAB)
-  click_when_ready(driver, (By.ID, "modele-bride-classique-3x"), use_js=True)
+  click_when_ready(driver, (By.ID, f"modele-bride-{word}-3x"), use_js=True)
 
   click_when_ready(driver, CONFIRM_GEAR)
 
+
+def equip_classic_gear(driver):
+  # Optional step: only a horse that is not specialised yet has this form
+  try_click(driver, SPECIALISATION_SUBMIT)
+  equip_gear(driver, "classic")
+
+
+def specialise_western(driver):
+  """Specialise a horse that is not specialised yet in western riding."""
+  click_when_ready(driver, SPECIALISE_WESTERN)
+
+
+def equip_western_gear(driver):
+  equip_gear(driver, "western")
 
 def get_specialization(driver):
   western = driver.find_elements(
