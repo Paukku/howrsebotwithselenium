@@ -44,6 +44,7 @@ def run_care_task(driver, config):
         horse,
         owner=account["owner"],
         skip_feeding=horse.get("skip_feeding", False),
+        fallback=account.get("fallback_stable")
       )
 
 def run_quick_care_task(driver, config):
@@ -54,6 +55,7 @@ def run_quick_care_task(driver, config):
       {"id": quick_care["horse_id"], "amount": quick_care["amount"]},
       owner=quick_care["owner"],
       skip_feeding=quick_care.get("skip_feeding", False),
+      fallback=quick_care.get("fallback_stable")
     )
         
 

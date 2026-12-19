@@ -3,6 +3,7 @@
     {
       "name": "your_username",
       "feeding": "automated",
+      "fallback_stable": {"owner": "Another Owner", "days": 30, "max_price": 600, "budget": 5000},
       "horses": [
         {"id": 12345678, "amount": 1, "skip_feeding": false}
       ]
@@ -14,7 +15,8 @@
     "feeding": "automated",
     "test_mode": true,
     "amount": 1,
-    "skip_feeding": true
+    "skip_feeding": true,
+    "fallback_stable": {"owner": "Another Owner", "days": 30, "max_price": 600, "budget": 5000}
   },
   "blup": {
     "enabled": true,

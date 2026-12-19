@@ -360,3 +360,128 @@ def test_the_setting_has_to_be_given_by_keyword(monkeypatch, make_driver):
 def test_an_unknown_stable_name_is_an_error(make_driver):
     with pytest.raises(KeyError):
         move(make_driver(), "beach")
+
+
+# --- no place to book: the situation where another stable can be tried
+
+
+def test_no_place_is_a_kind_of_runtime_error_so_older_handling_still_works():
+    assert issubclass(center.PlaceUnavailable, RuntimeError)
+
+
+def test_a_price_above_the_limit_means_no_place(make_driver, make_element, on_the_reserved_list):
+    on_the_reserved_list([row_of(make_element, "", "60", "200", "600", "1 200", "Hylkää")])
+
+    with pytest.raises(center.PlaceUnavailable):
+        center.change_to_reserved_stable(make_driver(), "Pizkunen", days=60, max_price=600)
+
+
+def test_rows_without_duration_buttons_mean_no_place(make_driver, make_element, on_the_reserved_list):
+    on_the_reserved_list([row_of(make_element, "Varattu", "Hylkää")])
+
+    with pytest.raises(center.PlaceUnavailable):
+        center.change_to_reserved_stable(make_driver(), "wory", days=60, max_price=0)
+
+
+def test_an_owner_without_rows_means_no_place(monkeypatch, make_driver):
+    def no_rows(driver, owner, timeout=10):
+        raise TimeoutException()
+
+    monkeypatch.setattr(center, "try_click", lambda *args, **kwargs: True)
+    monkeypatch.setattr(center, "click_when_ready", lambda *args, **kwargs: None)
+    monkeypatch.setattr(center, "find_owner_rows", no_rows)
+
+    with pytest.raises(center.PlaceUnavailable):
+        center.change_to_reserved_stable(make_driver(), "wory", days=60, max_price=0)
+
+
+def test_an_unexpected_layout_is_not_taken_for_a_missing_place(
+    make_driver, make_element, on_the_reserved_list
+):
+    on_the_reserved_list([row_of(make_element, "600", "200", "60", "1 200")])
+
+    with pytest.raises(RuntimeError) as error:
+        center.change_to_reserved_stable(make_driver(), "Pizkunen", days=3, max_price=10_000)
+
+    assert not isinstance(error.value, center.PlaceUnavailable)
+
+
+# --- the own stable, and the fallback stable when it has no place left
+
+FALLBACK = {"owner": "Pizkunen", "days": 30, "max_price": 600}
+
+
+@pytest.fixture
+def stables(monkeypatch):
+    """Records the bookings. `own_has_a_place` and `fallback_has_a_place` are set by the test."""
+
+    class Stables(list):
+        own_has_a_place = True
+        fallback_has_a_place = True
+        own_error = None
+
+    booked = Stables()
+
+    def own(driver, owner):
+        booked.append(("own", owner))
+        if booked.own_error is not None:
+            raise booked.own_error
+        if not booked.own_has_a_place:
+            raise center.PlaceUnavailable("ei vapaata paikkaa")
+        return 0
+
+    def reserved(driver, owner, days, max_price):
+        booked.append(("fallback", owner, days, max_price))
+        if not booked.fallback_has_a_place:
+            raise center.PlaceUnavailable("ei paikkaa")
+        return 600
+
+    monkeypatch.setattr(center, "change_to_own_stable", own)
+    monkeypatch.setattr(center, "change_to_reserved_stable", reserved)
+    return booked
+
+
+def test_the_own_stable_is_used_when_it_has_a_place(stables, make_driver):
+    price = center.change_to_own_stable_or_fallback(make_driver(), "wory", FALLBACK)
+
+    assert stables == [("own", "wory")]
+    assert price == 0
+
+
+def test_the_fallback_stable_is_used_when_the_own_stable_has_no_place(stables, make_driver, caplog):
+    stables.own_has_a_place = False
+
+    price = center.change_to_own_stable_or_fallback(make_driver(), "wory", FALLBACK)
+
+    assert stables == [("own", "wory"), ("fallback", "Pizkunen", 30, 600)]
+    assert price == 600
+    assert any(r.levelname == "WARNING" for r in caplog.records)
+
+
+def test_no_place_anywhere_is_reported_to_the_caller(stables, make_driver):
+    stables.own_has_a_place = False
+    stables.fallback_has_a_place = False
+
+    with pytest.raises(center.PlaceUnavailable):
+        center.change_to_own_stable_or_fallback(make_driver(), "wory", FALLBACK)
+
+
+def test_other_problems_in_the_own_stable_do_not_lead_to_paying_for_the_fallback(
+    stables, make_driver
+):
+    stables.own_error = RuntimeError("the page does not look right")
+
+    with pytest.raises(RuntimeError):
+        center.change_to_own_stable_or_fallback(make_driver(), "wory", FALLBACK)
+
+    assert stables == [("own", "wory")]
+
+
+# --- the setting of a stable carries its name into the error messages
+
+
+def test_the_name_of_the_setting_is_in_the_error_message():
+    with pytest.raises(ValueError, match="divines.fallback_stable"):
+        center.check_done_stable({"owner": "Pizkunen"}, name="divines.fallback_stable")
+    with pytest.raises(ValueError, match="divines.fallback_stable.budget"):
+        center.check_done_stable({**FALLBACK, "budget": -1}, name="divines.fallback_stable")

@@ -109,6 +109,7 @@ The console shows the progress of a run. Everything, including debug messages, i
     {
       "name": "your_username",
       "feeding": "automated",
+      "fallback_stable": {"owner": "Another Owner", "days": 30,   "max_price": 600, "budget": 5000},
       "horses": [{"id": 12345678, "amount": 1, "skip_feeding": false}]
     }
   ],
@@ -117,7 +118,7 @@ The console shows the progress of a run. Everything, including debug messages, i
     "horse_id": 12345678,
     "amount": 1,
     "feeding": "automated",
-    "own_stable_owner": "your_stable_owner"
+    "own_stable_owner": "your_stable_owner",
   },
   "training": {
     "enabled": true,

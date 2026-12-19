@@ -23,6 +23,13 @@ DURATIONS = (3, 10, 30, 60)  # days
 # The own stable is free and is always booked for this long
 OWN_STABLE_DAYS = 60
 
+class PlaceUnavailable(RuntimeError):
+  """The owner has no place that can be booked: none is free, or none is within the price limit.
+
+  This is the situation where another stable can be tried. Other problems, for example a
+  page that does not look as expected, are plain RuntimeErrors.
+  """
+
 def owner_row(owner):
   """XPath of the rows of the reserved list that belong to the owner.
 
@@ -44,17 +51,17 @@ def check_stable_offer(owner, days, max_price):
     )
 
 
-def check_done_stable(done_stable):
+def check_done_stable(done_stable, name="training.done_stable"):
   """Check the training.done_stable setting before a run starts."""
   missing = [key for key in ("owner", "days", "max_price") if key not in done_stable]
   if missing:
-    raise ValueError(f"training.done_stable: puuttuvat asetukset: {', '.join(missing)}")
+    raise ValueError(f"{name}: puuttuvat asetukset: {', '.join(missing)}")
   check_stable_offer(done_stable["owner"], done_stable["days"], done_stable["max_price"])
   budget = done_stable.get("budget")
   if budget is not None and (
     isinstance(budget, bool) or not isinstance(budget, int) or budget < 0
   ):
-    raise ValueError(f"training.done_stable.budget pitää olla kokonaisluku >= 0, nyt {budget!r}.")
+    raise ValueError(f"{name}.budget pitää olla kokonaisluku >= 0, nyt {budget!r}.")
 
 
 def find_owner_rows(driver, owner, timeout=10):
@@ -100,13 +107,13 @@ def choose_place(rows, days, max_price):
 
     price = prices[DURATIONS.index(days)]
     if price > max_price:
-      raise RuntimeError(
+      raise PlaceUnavailable(
         f"{days} päivän paikka maksaa {price} equusta, enimmäishinta on {max_price}. "
         f"Painikkeet: {texts}"
       )
     return buttons[DURATIONS.index(days)], price
 
-  raise RuntimeError(
+  raise PlaceUnavailable(
     f"Yhdessäkään rivissä ei ollut {len(DURATIONS)} kestopainiketta. "
     f"Ensimmäisen rivin painikkeet: {first_row_texts}"
   )
@@ -151,21 +158,23 @@ def change_to_reserved_stable(driver, owner, days, max_price):
   check_stable_offer(owner, days, max_price)
 
   if not try_click(driver, REGISTRATION_LINK):
-    logger.info("Hevonen on jo tallissa. Talliin laitto ohitetaan.")
+    logger.info("Hevonen on jo tallissa. Talliin laitto ohitetaan")
     return 0
 
   click_when_ready(driver, RESERVED_TAB)
-  logger.info(f"Haetaan varattua tallia: {owner!r}, {days} päivää, enimmäishinta {max_price} equusta")
+  logger.info(
+    "Haetaan varattua tallia: %r, %d päivää, enimmäishinta %d equusta", owner, days, max_price
+  )
 
   try:
     rows = find_owner_rows(driver, owner)
   except TimeoutException as error:
-    raise RuntimeError(
+    raise PlaceUnavailable(
       f"Omistajan {owner!r} rivejä ei löytynyt. {describe_reserved_list(driver, owner)}"
     ) from error
 
   button, price = choose_place(rows, days, max_price)
-  logger.info(f"Valittu {days} päivän paikka, hinta {price} equusta")
+  logger.info("Valittu %d päivän paikka, hinta %d equusta", days, price)
   button.click()
   sleep()
 
@@ -173,10 +182,29 @@ def change_to_reserved_stable(driver, owner, days, max_price):
     confirm_registered(driver, price)
   return price
 
-
 def change_to_own_stable(driver, owner):
   """Register the horse in the owner's reserved stable. It is free and booked for 60 days."""
   return change_to_reserved_stable(driver, owner, days=OWN_STABLE_DAYS, max_price=0)
+
+def change_to_own_stable_or_fallback(driver, owner, fallback):
+  """The own stable first. If it has no place left, the fallback stable of the config.
+
+  The own stable is free and booked for 60 days. The fallback is a stable setting like
+  training.done_stable (owner, days, max_price): the bot books it only within those limits.
+  Returns the price paid in equus. Raises PlaceUnavailable if neither has a place.
+  """
+  try:
+    return change_to_own_stable(driver, owner)
+  except PlaceUnavailable as error:
+    logger.warning(
+      "Oman tallin paikkoja ei ole jäljellä (%s): kokeillaan varatallia %r",
+      error,
+      fallback["owner"],
+    )
+  return change_to_reserved_stable(
+    driver, fallback["owner"], fallback["days"], fallback["max_price"]
+  )
+
 
 
 # Used by the training flow: stable name from plan_horse -> (saved search, days column)
@@ -200,12 +228,12 @@ def move_to_stable(driver, stable, *, done_stable):
   search_right_stable(driver, search_name, days)
   return 0
 
-def center_automated(driver, owner):
+def center_automated(driver, owner, fallback):
   if(has_item(driver, "hypnosin peite")):
      pass
   else:
     try:
-      change_to_own_stable(driver, owner)
+      change_to_own_stable_or_fallback(driver, owner, fallback)
       task_sleep()
     except WebDriverException:
       pass
