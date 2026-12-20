@@ -14,7 +14,7 @@ from actions.care.care_actions import (
     get_specialization,
     specialise_western,
 )
-from actions.care.care_utils import change_specialization, get_horse_age
+from actions.care.care_utils import change_specialization, reload_horse_page
 from actions.training.specialisation_plan import (
     Step,
     classify_gear,
@@ -35,13 +35,6 @@ AUTOMATED = {
     Step.SPECIALISE_WESTERN: specialise_western,
     Step.EQUIP_WESTERN: equip_western_gear,
 }
-
-
-def reload_horse_page(driver):
-    """Reload so that the page shows the new specialisation and gear."""
-    driver.refresh()
-    get_horse_age(driver)  # waits until the page is ready
-
 
 def make_western(driver):
     """Make the horse western with its gear on, one step at a time.
