@@ -21,3 +21,16 @@ def test_parse_age(text, expected):
 def test_parse_age_raises_on_unknown_text():
     with pytest.raises(ValueError):
         parse_age("ei ikää")
+
+
+def test_the_page_is_reloaded_and_then_waited_for(monkeypatch, make_driver):
+    from actions.care import care_utils
+
+    events = []
+    driver = make_driver()
+    monkeypatch.setattr(driver, "refresh", lambda: events.append("refresh"))
+    monkeypatch.setattr(care_utils, "get_horse_age", lambda d: events.append("page ready"))
+
+    care_utils.reload_horse_page(driver)
+
+    assert events == ["refresh", "page ready"]

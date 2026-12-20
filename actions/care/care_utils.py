@@ -118,3 +118,8 @@ def parse_age(text):
 def get_horse_age(driver):
   cell = WebDriverWait(driver, 10).until(EC.visibility_of_element_located(AGE_CELL))
   return parse_age(cell.text)
+
+def reload_horse_page(driver):
+  """Reload the page and wait until the horse's page is ready again."""
+  driver.refresh()
+  get_horse_age(driver)

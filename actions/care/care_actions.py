@@ -1,11 +1,12 @@
 import logging
+from selenium.common.exceptions import WebDriverException
 from selenium.webdriver.common.by import By
 
 from actions.care.feeding import automated_feed, feed_horse
 from utils.random_time import short_sleep as sleep
 from utils.waits import click_when_ready, try_click
 
-from .care_utils import click_button_by_id
+from .care_utils import click_button_by_id, reload_horse_page
 
 logger = logging.getLogger(__name__)
 
@@ -32,21 +33,51 @@ def stroke(driver):
 def give_mash(driver):
   click_button_by_id(driver, "boutonMash")
 
+FEEDING_ATTEMPTS = 3
+
+
+def feed_by_mode(driver, feed, full_oats):
+    """The second part of feeding: the feeding view is open, now choose the food."""
+    if full_oats:
+        feed_horse(driver, full_oats=True)
+    elif feed == "normal":
+        feed_horse(driver)
+    elif feed == "automated":
+        automated_feed(driver)
+    else:
+        raise ValueError(f"Tuntematon ruokintatapa: {feed!r}")
+
+
 def feeding(driver, feed, full_oats=False, skip_feeding=False):
-  if skip_feeding:
-    return
-  click_button_by_id(driver, "boutonNourrir")
-  sleep()
+  """Feed the horse. Returns True when it was fed or there was nothing to do, False if it failed.
 
+  The feeding view is sometimes slow to open, or the whole page reloads in between, and then
+  the second step does not find what it is looking for. The page is then reloaded and the
+  feeding is started again from the beginning, at most FEEDING_ATTEMPTS times. A horse that
+  cannot be fed is logged as an error, and the run goes on with the next horse.
 
-  if full_oats:
-    feed_horse(driver, full_oats=True)
+  Without a feeding mode (feed is None) nothing is fed: the horse is fed by hand.
+  """
+  if skip_feeding or (feed is None and not full_oats):
+    return True
 
-  elif feed == "normal":
-    feed_horse(driver)
+  for attempt in range(1, FEEDING_ATTEMPTS + 1):
+    try:
+      if not click_button_by_id(driver, "boutonNourrir"):
+        logger.info("Ruokintanappi ei ole klikattavissa: ruokinta ohitetaan")
+        return True
+      sleep()
+      feed_by_mode(driver, feed, full_oats)
+      return True
+    except WebDriverException as error:
+      logger.warning(
+        "Ruokinta epäonnistui (yritys %d/%d): %s", attempt, FEEDING_ATTEMPTS, error.msg or error
+      )
+      if attempt < FEEDING_ATTEMPTS:
+        reload_horse_page(driver)  # closes a view that was left open, too
 
-  elif feed == "automated":
-    automated_feed(driver)
+  logger.error("Hevosta ei saatu ruokittua %d yrityksellä", FEEDING_ATTEMPTS)
+  return False
 
 def element_exists(driver, by, value):
   return len(driver.find_elements(by, value)) > 0
