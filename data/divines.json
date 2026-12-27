@@ -562,6 +562,6 @@
   "Kaste": {"group": "Water" },
   "Aalto": {"group": "Water" },
   "Puro": {"group": "Water" },
-  "Hokkaidokurpitsa": {"group": "Vegetable" },
-  "Kiivi": {"group": "Vegetable" } 
+  "Hokkaidokurpitsa": {"group": "Vegetable", "extra": "carrot" },
+  "Kiivi": {"group": "Vegetable", "extra": "carrot" } 
 }

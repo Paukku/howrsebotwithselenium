@@ -12,6 +12,8 @@ from .divines_functions import (
 from .dragon_battle import play_dragon_battle
 from .gem_actions import take_ufo
 from .grid_game import play_grid_game
+from .play import toy_care
+from .reindeer import reindeer_care
 
 
 def click_first_enabled(driver, button_ids):
@@ -66,11 +68,11 @@ REWARD_BUTTONS = {
 
 DIVINE_CARE = {
   "Vegetable": partial(click_button_by_id, button_id="boutonCarotte"),
-  "Toy": partial(click_button_by_id, button_id="boutonJouer"),
+  "Toy": toy_care,
   "Solar System": solar_system_care,
   "Nordic": nordic_and_space_care,
   "Space": nordic_and_space_care,
-  #"Reindeer": reindeer_care,
+  "Reindeer": reindeer_care,
 }
 
 # Extra actions of a single horse. A horse of divines.json asks for one with "extra", for

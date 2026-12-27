@@ -13,6 +13,7 @@ from utils.random_time import random_wait, sleep
 
 from .care_actions import do_task, feeding, grooming, sleeping
 from .care_utils import set_automates
+from .reindeer import WALK_AUTOMATION
 from .divines_actions import (
   DIVINE_ACTIONS,
   DIVINE_CARE,
@@ -44,15 +45,18 @@ def take_care_horses(driver, feeding, horse, owner, skip_feeding, fallback):
   sleep()
   set_automates(driver, "competition", enabled=True)
 
-  while(count < horse["amount"]):   
-    take_care_one_horse(driver, feeding, owner, skip_feeding, fallback, wallet)
+  try:
+    while(count < horse["amount"]):
+      take_care_one_horse(driver, feeding, owner, skip_feeding, fallback, wallet)
 
-    count += 1
-    is_it_break += 1
-    logger.info(count)
-    break_after = check_break(break_after, is_it_break)
-    driver.find_element(By.ID, "nav-next").click()
-    sleep()
+      count += 1
+      is_it_break += 1
+      logger.info(count)
+      break_after = check_break(break_after, is_it_break)
+      driver.find_element(By.ID, "nav-next").click()
+      sleep()
+  finally:
+    WALK_AUTOMATION.restore(driver)  # the run is over: the walk automation goes back on
 
 def take_care_one_horse(driver, feed, owner, skip_feeding, fallback, wallet=None):
   horse_name = get_horse_name(driver)
@@ -61,6 +65,8 @@ def take_care_one_horse(driver, feed, owner, skip_feeding, fallback, wallet=None
   center_automated(driver, owner=owner, fallback=fallback, wallet=wallet)
 
   horse = DIVINES.get(horse_name)
+  if not (horse and horse["group"] == "Reindeer"):
+    WALK_AUTOMATION.restore(driver)  # no more reindeer: the automation goes back on
 
   if horse:
     divine_type = horse["group"]
