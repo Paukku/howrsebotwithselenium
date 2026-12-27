@@ -63,7 +63,12 @@ def run_quick_care_task(driver, config):
 def run_training_task(driver, config):
   training = config["training"]
   run_training(
-    driver, training["amount"], training["horse_id"], training.get("feeding"), training.get("done_stable")
+    driver,
+    training["amount"],
+    training["horse_id"],
+    training.get("feeding"),
+    training["done_stable"],
+    training["stable_max_price"],
   )
 
 def run_testing_task(driver, config):

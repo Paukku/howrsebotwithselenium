@@ -8,7 +8,7 @@ from selenium.webdriver.common.by import By
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
 
-from actions.care.center import center_automated
+from actions.care.center import Wallet, center_automated, check_done_stable
 from utils.random_time import random_wait, sleep
 
 from .care_actions import do_task, feeding, grooming, sleeping
@@ -30,6 +30,9 @@ with open(BASE_DIR / "data" / "divines.json", encoding="utf-8") as f:
   DIVINES = json.load(f)
 
 def take_care_horses(driver, feeding, horse, owner, skip_feeding, fallback):
+  if fallback:  # without a fallback only the own stable is used
+    check_done_stable(fallback, name="fallback_stable")
+  wallet = Wallet(fallback.get("budget") if fallback else None)
   count = 0
   is_it_break = 0
   break_after = randomNumberOfHorses()
@@ -41,8 +44,8 @@ def take_care_horses(driver, feeding, horse, owner, skip_feeding, fallback):
   set_automates(driver, "competition", enabled=True)
 
   while(count < horse["amount"]):   
-    take_care_one_horse(driver, feeding, owner, skip_feeding, fallback)
-    
+    take_care_one_horse(driver, feeding, owner, skip_feeding, fallback, wallet)
+
     count += 1
     is_it_break += 1
     logger.info(count)
@@ -50,11 +53,11 @@ def take_care_horses(driver, feeding, horse, owner, skip_feeding, fallback):
     driver.find_element(By.ID, "nav-next").click()
     sleep()
 
-def take_care_one_horse(driver, feed, owner, skip_feeding, fallback):
+def take_care_one_horse(driver, feed, owner, skip_feeding, fallback, wallet=None):
   horse_name = get_horse_name(driver)
 
   handle_random_ufo(driver)
-  center_automated(driver, owner=owner, fallback=fallback)
+  center_automated(driver, owner=owner, fallback=fallback, wallet=wallet)
 
   horse = DIVINES.get(horse_name)
 

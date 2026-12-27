@@ -567,5 +567,7 @@
   "Pilvi": {"group": "Water" },
   "Kaste": {"group": "Water" },
   "Aalto": {"group": "Water" },
-  "Puro": {"group": "Water" }
+  "Puro": {"group": "Water" },
+  "Hokkaidokurpitsa": {"group": "Vegetable" },
+  "Kiivi": {"group": "Vegetable" } 
 }

@@ -30,6 +30,29 @@ class PlaceUnavailable(RuntimeError):
   page that does not look as expected, are plain RuntimeErrors.
   """
 
+class Wallet:
+  """How many equus the bot may still spend on stables in one run. limit None means no cap.
+
+  The limit is a safety net on top of max_price: a single place never costs more than
+  max_price, and all places together never cost more than the limit.
+  """
+
+  def __init__(self, limit=None):
+    self.limit = limit
+    self.spent = 0
+
+  def remaining(self):
+    return None if self.limit is None else max(self.limit - self.spent, 0)
+
+  def cap(self, max_price):
+    """The highest price that may be paid for one place now."""
+    remaining = self.remaining()
+    return max_price if remaining is None else min(max_price, remaining)
+
+  def spend(self, price):
+    self.spent += price
+
+
 def owner_row(owner):
   """XPath of the rows of the reserved list that belong to the owner.
 
@@ -49,6 +72,12 @@ def check_stable_offer(owner, days, max_price):
     raise ValueError(
       f"Enimmäishinnan (equusta) pitää olla kokonaisluku, vähintään 0, nyt {max_price!r}."
     )
+
+
+def check_max_price(value, name):
+  """Check a setting that is the most one place may cost in equus. 0 means free places only."""
+  if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+    raise ValueError(f"{name} pitää olla kokonaisluku >= 0 (equusta), nyt {value!r}.")
 
 
 def check_done_stable(done_stable, name="training.done_stable"):
@@ -186,25 +215,29 @@ def change_to_own_stable(driver, owner):
   """Register the horse in the owner's reserved stable. It is free and booked for 60 days."""
   return change_to_reserved_stable(driver, owner, days=OWN_STABLE_DAYS, max_price=0)
 
-def change_to_own_stable_or_fallback(driver, owner, fallback):
+def change_to_own_stable_or_fallback(driver, owner, fallback=None, wallet=None):
   """The own stable first. If it has no place left, the fallback stable of the config.
 
   The own stable is free and booked for 60 days. The fallback is a stable setting like
   training.done_stable (owner, days, max_price): the bot books it only within those limits.
-  Returns the price paid in equus. Raises PlaceUnavailable if neither has a place.
+  Without a fallback only the own stable is tried. Returns the price paid in equus.
+  Raises PlaceUnavailable if no place can be had.
   """
   try:
     return change_to_own_stable(driver, owner)
   except PlaceUnavailable as error:
+    if not fallback:
+      raise
     logger.warning(
       "Oman tallin paikkoja ei ole jäljellä (%s): kokeillaan varatallia %r",
       error,
       fallback["owner"],
     )
-  return change_to_reserved_stable(
-    driver, fallback["owner"], fallback["days"], fallback["max_price"]
-  )
-
+  max_price = fallback["max_price"] if wallet is None else wallet.cap(fallback["max_price"])
+  price = change_to_reserved_stable(driver, fallback["owner"], fallback["days"], max_price)
+  if wallet is not None:
+    wallet.spend(price)
+  return price
 
 
 # Used by the training flow: stable name from plan_horse -> (saved search, days column)
@@ -215,26 +248,34 @@ STABLE_SEARCHES = {
 }
 
 
-def move_to_stable(driver, stable, *, done_stable):
+def move_to_stable(driver, stable, *, done_stable, search_max_price):
   """Move the horse to the stable that plan_horse asked for. Returns the price paid in equus.
 
   done_stable is the training.done_stable setting: owner, days and max_price.
+  search_max_price is the most one place of the saved searches (forest, mountain) may
+  cost in equus, 0 = free only. There is no default: it comes from the config.
   """
   if stable == "done":  # a fully trained horse goes to the owner's reserved stable
     return change_to_reserved_stable(
       driver, done_stable["owner"], done_stable["days"], done_stable["max_price"]
     )
   search_name, days = STABLE_SEARCHES[stable]
-  search_right_stable(driver, search_name, days)
-  return 0
+  return search_right_stable(driver, search_name, days, search_max_price) or 0
 
-def center_automated(driver, owner, fallback):
+def center_automated(driver, owner, fallback, wallet=None):
+  """Put the horse in the own stable, or in the fallback stable if the own one is full.
+
+  If no place can be had within the limits the horse is left without one and the care
+  goes on: that is logged as a warning and is not an error.
+  """
   if(has_item(driver, "hypnosin peite")):
      pass
   else:
     try:
-      change_to_own_stable_or_fallback(driver, owner, fallback)
+      change_to_own_stable_or_fallback(driver, owner, fallback, wallet)
       task_sleep()
+    except PlaceUnavailable as error:
+      logger.warning("Hevoselle ei löytynyt tallipaikkaa rajojen sisällä: %s", error)
     except WebDriverException:
       pass
 
@@ -296,7 +337,8 @@ def select_stable(driver, search_name):
   ).click()
   sleep()
 
-def register_first_stable(driver, days):
+def register_first_stable(driver, days, max_price):
+    """Book the first place of the search. Never pays more than max_price equus."""
     row = driver.find_element(
         By.XPATH,
         "//table[@id='table-0']/tbody/tr[1]"
@@ -306,10 +348,25 @@ def register_first_stable(driver, days):
 
     button = cells[days].find_element(By.TAG_NAME, "button")   # 30 pv sarake
 
+    text = "".join(button.text.split())
+    try:
+      price = price_of(button)
+    except ValueError:
+      raise RuntimeError(
+        f"En tunnistanut haun painikkeen hintaa (teksti {text!r}), joten en klikkaa sitä."
+      ) from None
+    if price > max_price:
+      raise PlaceUnavailable(
+        f"Haun ensimmäinen paikka maksaa {price} equusta, enimmäishinta on {max_price}."
+      )
+
     button.click()
     sleep()
+    if price > 0:
+      confirm_registered(driver, price)
+    return price
 
-def search_right_stable(driver, search_name, days):
+def search_right_stable(driver, search_name, days, max_price):
 
   if is_in_stable(driver):
     return
@@ -317,7 +374,7 @@ def search_right_stable(driver, search_name, days):
   open_registration(driver)
   open_vip_search(driver)
   select_stable(driver, search_name)
-  register_first_stable(driver, days)
+  return register_first_stable(driver, days, max_price)
 
 def forest_skills_left(driver):
   forest_walk = driver.find_element(By.ID, "boutonBalade-foret")
