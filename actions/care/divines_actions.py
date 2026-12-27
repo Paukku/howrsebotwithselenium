@@ -1,5 +1,7 @@
+import logging
 from functools import partial
 
+from .care_actions import give_carrot, give_water
 from .care_utils import click_button_by_id, click_button_by_text, click_if_enabled
 from .divines_care import nordic_and_space_care, solar_system_care
 from .divines_functions import (
@@ -8,6 +10,7 @@ from .divines_functions import (
   take_japanese_ufo,
 )
 from .dragon_battle import play_dragon_battle
+from .gem_actions import take_ufo
 from .grid_game import play_grid_game
 
 
@@ -15,6 +18,8 @@ def click_first_enabled(driver, button_ids):
   """Click the first of the buttons that exists and is enabled. Returns True if one was clicked."""
   return any(click_if_enabled(driver, button_id) for button_id in button_ids)
 
+
+logger = logging.getLogger(__name__)
 
 DIVINE_ACTIONS = {
   "UltraPowerForce": partial(click_button_by_id, button_id="boutonMash"),
@@ -26,7 +31,7 @@ DIVINE_ACTIONS = {
   "Maori": partial(click_button_by_text, text="Tarkkaile"),
   "Stellar": play_grid_game,
   "Sherlock Holmes": play_grid_game,
-  "Dragon": play_dragon_battle,
+  "Dragon": play_dragon_battle,  # check the group name in divines.json
 
   "Egyptian": scratch_divine,
   "Shark": scratch_divine,
@@ -67,6 +72,28 @@ DIVINE_CARE = {
   "Space": nordic_and_space_care,
   #"Reindeer": reindeer_care,
 }
+
+# Extra actions of a single horse. A horse of divines.json asks for one with "extra", for
+# example {"group": "Gemstone", "extra": "water"} for a quartz. Normal care is done too.
+HORSE_EXTRAS = {
+  "water": give_water,
+  "carrot": give_carrot,
+  "ufo": take_ufo,  # amethyst and onyx: the reward ufo comes when the horse is cared for
+}
+
+
+def run_horse_extra(driver, horse):
+  """Do the extra action the horse asks for. Returns False if it has none."""
+  name = horse.get("extra") if horse else None
+  if not name:
+    return False
+  action = HORSE_EXTRAS.get(name)
+  if action is None:
+    logger.warning("Tuntematon extra-toiminto %r hevoselle: ohitetaan", name)
+    return False
+  action(driver)
+  return True
+
 
 NO_COMPETITION_DIVINES = {
   "Solar System",

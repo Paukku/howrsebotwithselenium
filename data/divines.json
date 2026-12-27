@@ -111,15 +111,9 @@
     ]  },
   "Helmi": {"group": "Gemstone" },
   "Timantti": {"group": "Gemstone" },
-  "Opaali": {"group": "Gemstone",
-    "rules": [
-      "give_carrot"
-    ]  },
+  "Opaali": {"group": "Gemstone", "extra": "carrot" },
   "Meripihka": {"group": "Gemstone" },
-  "Kvartsi": {"group": "Gemstone", 
-    "rules": [
-      "give_water"
-    ]  },
+  "Kvartsi": {"group": "Gemstone", "extra": "water"  },
   "Rubiini": {"group": "Gemstone" },
   "Smaragdi": {"group": "Gemstone" },
   "Jade": {"group": "Gemstone" },

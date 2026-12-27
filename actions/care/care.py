@@ -18,6 +18,7 @@ from .divines_actions import (
   DIVINE_CARE,
   NO_COMPETITION_DIVINES,
   REWARD_BUTTONS,
+  run_horse_extra,
 )
 from .divines_functions import close_popup_if_present, divine_competition
 
@@ -82,6 +83,7 @@ def take_care_one_horse(driver, feed, owner, skip_feeding, fallback, wallet=None
   grooming(driver)
   sleeping(driver)
   feeding(driver, feed, skip_feeding=skip_feeding)
+  run_horse_extra(driver, horse)
   
 def do_divine_action(driver, divine_type):
   logger.info(divine_type)
