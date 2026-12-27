@@ -13,7 +13,7 @@ import time
 
 from selenium.webdriver.common.by import By
 
-from utils.random_time import sleep
+from utils.random_time import short_sleep as sleep
 
 from .divines_functions import close_popup_if_present
 
@@ -29,7 +29,8 @@ DISABLED = "action-disabled"
 MAX_ROUNDS = 30  # safety net against a battle that never ends
 MAX_STALLS = 2  # rounds in a row where nothing seemed to happen
 POPUP_WAIT = 4  # seconds to wait for the animation popup after an action
-POPUP_CLOSE_WAIT = 4  # seconds to wait for it to go away after "Ohita"
+POPUP_CLOSE_WAIT = 15  # seconds the animation may take to go away, "Ohita" pressed again and again
+SKIP_INTERVAL = 0.6  # seconds between two presses of "Ohita"
 
 
 def hearts_left(driver):
@@ -60,18 +61,31 @@ def wait_for(condition, timeout):
         time.sleep(0.2)
 
 
-def skip_fight_popup(driver):
-    """Skip the fight animation if it shows. Returns True if there was a popup."""
-    if not wait_for(lambda: driver.find_elements(*FIGHT_POPUP), POPUP_WAIT):
-        return False
+def popup_visible(driver):
+  """True while the fight animation shows. The box may stay in the page, hidden, afterwards."""
+  return any(box.is_displayed() for box in driver.find_elements(*FIGHT_POPUP))
 
+
+def skip_fight_popup(driver):
+  """Skip the fight animation. Returns True if there was one.
+
+  One press of "Ohita" is not always enough, so it is pressed again until the animation
+  is gone or hidden, or it has taken POPUP_CLOSE_WAIT seconds.
+  """
+  if not wait_for(lambda: popup_visible(driver), POPUP_WAIT):
+    return False
+
+  end = time.monotonic() + POPUP_CLOSE_WAIT
+  while popup_visible(driver):
     skips = driver.find_elements(*SKIP_BUTTON)
     if skips:
-        driver.execute_script("arguments[0].click();", skips[0])
-    if not wait_for(lambda: not driver.find_elements(*FIGHT_POPUP), POPUP_CLOSE_WAIT):
-        logger.warning("Taisteluanimaatio ei sulkeutunut Ohita-napilla")
-    sleep()
-    return True
+      driver.execute_script("arguments[0].click();", skips[0])
+    if time.monotonic() >= end:
+      logger.warning("Taisteluanimaatio ei sulkeutunut Ohita-napilla %d s kuluessa", POPUP_CLOSE_WAIT)
+      break
+    time.sleep(SKIP_INTERVAL)
+  sleep()
+  return True
 
 
 def play_dragon_battle(driver, rng=random):

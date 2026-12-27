@@ -10,10 +10,13 @@ from actions.care import dragon_battle as db
 
 
 class El:
-    def __init__(self, classes="", on_click=None):
+    def __init__(self, classes="", on_click=None, shown=True):
         self.classes = classes
         self.on_click = on_click
-        self.clicks = 0
+        self.shown = shown
+
+    def is_displayed(self):
+        return self.shown
 
     def get_attribute(self, name):
         return self.classes if name == "class" else None
@@ -23,7 +26,10 @@ class FakeBattle:
     """hearts_lost: the number of hearts each round takes (0 = none). The popup comes after a
     round if `animation` is on."""
 
-    def __init__(self, hearts=3, loses=(), animation=True, disabled=(), popup_sticks=False):
+    def __init__(
+        self, hearts=3, loses=(), animation=True, disabled=(), popup_sticks=False,
+        skips_needed=1, hidden_after=False,
+    ):
         self.alive = hearts
         self.total = hearts
         self.loses = list(loses)
@@ -33,13 +39,19 @@ class FakeBattle:
         self.actions = []
         self.disabled = set(disabled)
         self.skips = 0
+        self.skips_needed = skips_needed
+        self.hidden_after = hidden_after  # the box stays in the page, hidden, after the animation
+        self.done = False
+        self.presses = 0
 
     def find_elements(self, by, value):
         if (by, value) == db.HEARTS:
             lost = self.total - self.alive
             return [El() for _ in range(self.alive)] + [El("life-dragon opacity-50")] * lost
         if (by, value) == db.FIGHT_POPUP:
-            return [El()] if self.popup else []
+            if self.popup:
+                return [El()]
+            return [El(shown=False)] if self.hidden_after and self.done else []
         if (by, value) == db.SKIP_BUTTON:
             return [El("skip", on_click="skip")] if self.popup else []
         if by == By.ID and value in db.ACTION_IDS:
@@ -51,19 +63,23 @@ class FakeBattle:
 
     def execute_script(self, script, element):
         if element.on_click == "skip":
-            self.skips += 1
-            if not self.popup_sticks:
+            self.presses += 1
+            if self.presses >= self.skips_needed and not self.popup_sticks:
+                self.skips += 1
                 self.popup = False
+                self.done = True
         elif element.on_click in db.ACTION_IDS:
             self.actions.append(element.on_click)
             self.alive = max(self.alive - (self.loses.pop(0) if self.loses else 0), 0)
             self.popup = self.animation
+            self.presses = 0
 
 
 @pytest.fixture(autouse=True)
 def quick(monkeypatch):
     monkeypatch.setattr(db, "POPUP_WAIT", 0.01)
-    monkeypatch.setattr(db, "POPUP_CLOSE_WAIT", 0.01)
+    monkeypatch.setattr(db, "POPUP_CLOSE_WAIT", 0.3)
+    monkeypatch.setattr(db, "SKIP_INTERVAL", 0)
     monkeypatch.setattr(db, "sleep", lambda: None)
     closed = []
     monkeypatch.setattr(db, "close_popup_if_present", lambda driver: closed.append(1))
@@ -136,3 +152,23 @@ def test_a_battle_never_goes_past_the_round_limit(monkeypatch):
     monkeypatch.setattr(db, "MAX_ROUNDS", 5)
     page = FakeBattle(hearts=3, loses=[0] * 50, animation=True)
     assert db.play_dragon_battle(page) == 5
+
+
+def test_skip_is_pressed_again_until_the_animation_is_gone():
+    page = FakeBattle(hearts=1, loses=[1], skips_needed=3)
+    assert db.play_dragon_battle(page) == 1
+    assert page.presses >= 3
+    assert not db.popup_visible(page)
+
+
+def test_a_hidden_box_that_stays_in_the_page_counts_as_closed(caplog):
+    page = FakeBattle(hearts=2, loses=[1, 1], hidden_after=True)
+    assert db.play_dragon_battle(page) == 2
+    assert page.skips == 2
+    assert "ei sulkeutunut" not in caplog.text  # it did not wait for the box to vanish
+
+
+def test_a_popup_that_never_goes_away_is_given_up_with_a_warning(caplog):
+    page = FakeBattle(hearts=2, loses=[1, 1], popup_sticks=True)
+    db.play_dragon_battle(page)
+    assert "ei sulkeutunut" in caplog.text
