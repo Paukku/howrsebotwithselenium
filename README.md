@@ -16,7 +16,7 @@ The part I am most happy with is how the training run is built: the browser code
 - **Competitions:** training horses are made western (specialisation and gear, see below) and enter trail or reining. The bot checks which of them still gives skill points and enters up to five times in one discipline. Special "rainbow" variants that are only visible on some days are used automatically
 - **BLUP workflow:** age-based training schedules per breed, stored as data
 - **Stables:** moves horses between stables, including a paid reserved stable with hard limits on the price and the total spending (see below)
-- **Divines:** each divine's own tasks and rewards, plus group-specific care routines
+- **Divines:** each divine's own tasks and rewards, plus group-specific care routines (see below)
 - **Configuration-driven:** accounts and settings live outside the code
 
 > The bot currently targets the **Finnish** version of Howrse, so selectors, breed names and schedule values (for example `"metsätalli"`) match the Finnish UI.
@@ -59,8 +59,26 @@ The "done" stable is a reserved stable that costs equus (a paid in-game currency
 
 - it only clicks the price button for the configured number of days, and stops with an error if that price is above `max_price`
 - an optional `budget` limits the total of one run, and the run stops before a place that could exceed it
+- every stable except the own one costs equus. This includes the saved stable searches of the training run (forest, mountain) and the wind horse search: the price of the first place is read from its button, and the bot does not click it if it is above `stable_max_price`, or if the price cannot be read
+- a place in the account's own stable is free. If it has no place left, the `fallback_stable` of the account is used within its `max_price` and `budget`. With no place anywhere, the horse is cared for without one
 - a paid booking is checked afterwards, and the settings are validated before the browser does anything
 - the total spent is printed at the end of every run, also after an error
+
+`max_price` and `stable_max_price` are limits for **one place**. `budget` is a limit for the **total**: in training it covers the done stable and the saved searches together, and in the care task it covers one group of horses (one `horses[]` entry).
+
+### Divines
+
+Divines (the game's "supernatural" horses) are listed in `data/divines.json` with their group, and each group has its own routine:
+
+- **Grid game** (Stellar, Sherlock Holmes): a minesweeper-like game with 6 clicks on a 6 x 7 grid. The solver is a pure function that picks a click that always finds the reward within 5 clicks, and the game is played once a day
+- **Dragons:** fights a battle with a random action (heal, defend, attack) until the hearts run out, and skips the animation after every round
+- **Reindeer:** sleigh rides on the slider (two hours first, then the longest possible), full oats, and the walk automation is switched off while reindeer are cared for and back on after them
+- **Toy divines and foals:** play with the horse on the play slider. The slider is read from the page (disabled steps, the red error text of the form), and a play the page refuses is retried with a shorter one. The last play of a foal leaves at least 20 % energy
+- **Wind horses:** a horse that is too old, or whose walk gives fewer than 5 points an hour, is left alone and still counted as handled. Otherwise the walks that give plus points are taken, by hand for one or two hours and by the walk automation for more, and the storm is started last when the gauge is full
+- **Nordic and Space:** the reward is claimed as soon as the gauge is full, then the walks are checked again
+- **Gemstones:** one group, so a horse asks for its extra action in `divines.json` with `"extra"` (`"water"`, `"carrot"` or `"ufo"`). The remaining gemstone routines are not done yet
+
+A horse without a place in its own stable goes to the fallback stable of the account, within its price limits (see below). Wind horses use the stable search "tuulihevoset" instead.
 
 ## Getting started
 
@@ -90,7 +108,7 @@ Both `.env` and `config.json` are listed in `.gitignore`. Never commit them.
 
 ```bash
 python main.py                       # run all tasks enabled in config.json
-python main.py --task blup care      # run only the given tasks (blup, care, training)
+python main.py --task blup care      # run only the given tasks (blup, care, training, quick_care)
 python main.py --config other.json   # use a different config file
 python main.py -v                    # also show debug messages on the console
 ```
@@ -108,8 +126,10 @@ The console shows the progress of a run. Everything, including debug messages, i
   "accounts": [
     {
       "name": "your_username",
+      "owner": "your_stable_owner",
       "feeding": "automated",
-      "fallback_stable": {"owner": "Another Owner", "days": 30,   "max_price": 600, "budget": 5000},
+      "fallback_stable": {"owner": "Another Owner", "days": 30, "max_price": 600, "budget": 5000},
+      "wind_stable_max_price": 600,
       "horses": [{"id": 12345678, "amount": 1, "skip_feeding": false}]
     }
   ],
@@ -118,13 +138,14 @@ The console shows the progress of a run. Everything, including debug messages, i
     "horse_id": 12345678,
     "amount": 1,
     "feeding": "automated",
-    "own_stable_owner": "your_stable_owner",
+    "own_stable_owner": "your_stable_owner"
   },
   "training": {
     "enabled": true,
     "horse_id": 12345678,
     "amount": 1,
     "feeding": "automated",
+    "stable_max_price": 0,
     "done_stable": {"owner": "StableOwner", "days": 3, "max_price": 60, "budget": 120}
   }
 }
@@ -133,7 +154,10 @@ The console shows the progress of a run. Everything, including debug messages, i
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `accounts[].name` | string | yes | Label shown in the output. Login uses the credentials in `.env` |
+| `accounts[].owner` | string | yes | Owner of the account's own reserved stable (a free place, booked for 60 days) |
 | `accounts[].feeding` | string | no | Feeding mode, for example `"automated"` |
+| `accounts[].fallback_stable` | object | no | Used when the own stable has no place. Same fields as `training.done_stable`. Without it only the own stable is tried |
+| `accounts[].wind_stable_max_price` | int | no | Most to pay for one place of the wind horse stable search, in equus. Without it no place is searched for wind horses |
 | `accounts[].horses[].id` | int | yes | Horse ID |
 | `accounts[].horses[].amount` | int | yes | Number of horses |
 | `accounts[].horses[].skip_feeding` | bool | no | Skip feeding this horse |
@@ -145,7 +169,10 @@ The console shows the progress of a run. Everything, including debug messages, i
 | `training.done_stable.owner` | string | yes | Owner of the reserved stable for fully trained horses, exactly as in the reserved list |
 | `training.done_stable.days` | int | yes | How long to book: 3, 10, 30 or 60 days |
 | `training.done_stable.max_price` | int | yes | Most to pay for one place, in equus. `0` means free places only |
-| `training.done_stable.budget` | int | no | Most to spend in one run, in equus. Without it only `max_price` applies |
+| `training.done_stable.budget` | int | no | Most to spend in one run, in equus (including the saved searches). Without it only the per-place limits apply |
+| `training.stable_max_price` | int | yes | Most to pay for one place of the forest and mountain searches, in equus. `0` means free places only. There is no default |
+
+`data/divines.json` maps a horse name to `{"group": ..., "rules": [...], "extra": ...}`. `rules` may contain `skip_normal_care` and `skip_divine_care`; `extra` is `"water"`, `"carrot"` or `"ufo"`.
 
 ## Testing and CI
 
@@ -155,7 +182,7 @@ python -m ruff check .
 python -m pytest
 ```
 
-The tests need neither a browser nor an account. They use small fake page objects, and the fake pages follow real HTML copied from the game. They cover the decision logic (every branch, plus an exhaustive check of the stable rules), the page readers, popup handling, the stable and spending rules, the training loop, the BLUP schedules (every task in every schedule must be known) and the command line.
+The tests need neither a browser nor an account. They use small fake page objects, and the fake pages follow real HTML copied from the game. They cover the decision logic (every branch, plus an exhaustive check of the stable rules), the page readers, popup handling, the stable and spending rules, the training loop, the BLUP schedules (every task in every schedule must be known), the divine routines (the grid solver is checked for every possible reward position) and the command line.
 
 GitHub Actions runs `ruff` and `pytest` on every push to `main` and on every pull request.
 
@@ -175,7 +202,13 @@ GitHub Actions runs `ruff` and `pytest` on every push to `main` and on every pul
 ├── actions/
 │   ├── horse_utils.py        # Reading a horse's age
 │   ├── blup/                 # BLUP breeding automation and the breed schedules (data)
-│   ├── care/                 # Daily care, stables, divines
+│   ├── care/                 # Daily care, stables and divines
+│   │   ├── center.py         # Stables, paid places, spending limits
+│   │   ├── care.py           # The care loop over the horses
+│   │   ├── divines_*.py      # Divine groups: actions, rewards, care
+│   │   ├── grid_solver.py    # Grid game solver (pure, no browser)
+│   │   ├── grid_game.py      # Grid game on the page
+│   │   ├── dragon_battle.py, reindeer.py, wind.py, play.py, gem_actions.py
 │   ├── competitions/         # Entering competitions, closing error popups
 │   └── training/
 │       ├── train_horses.py   # The training run
@@ -196,7 +229,9 @@ GitHub Actions runs `ruff` and `pytest` on every push to `main` and on every pul
 - [x] Unit tests and CI
 - [x] Logging to the console and a rotating file, with a screenshot on failure
 - [x] Click helpers that report failure instead of swallowing errors
-- [ ] Config validation for the `blup` and `accounts` sections (only `training.done_stable` is validated)
+- [ ] Config validation for the `blup` and `accounts` sections (the stable settings and the spending limits are validated)
 - [ ] Stricter lint rules (for example no blind `except Exception`)
 - The BLUP breeding step is done by hand: the bot waits for Enter
+- Some divine routines (the gemstones sapphire, agate and gypse, and the foal care round) are not done or not connected yet
+- The newest divine routines are tested against fake pages that follow the real HTML, and have had less use in the live game
 - Selectors depend on the game's HTML, so a change in the game can break the bot until the selectors are updated

@@ -14,6 +14,7 @@ from .gem_actions import take_ufo
 from .grid_game import play_grid_game
 from .play import toy_care
 from .reindeer import reindeer_care
+from .wind import care_wind_horse
 
 
 def click_first_enabled(driver, button_ids):
@@ -73,6 +74,7 @@ DIVINE_CARE = {
   "Nordic": nordic_and_space_care,
   "Space": nordic_and_space_care,
   "Reindeer": reindeer_care,
+  "Wind": care_wind_horse,
 }
 
 # Extra actions of a single horse. A horse of divines.json asks for one with "extra", for
@@ -102,4 +104,5 @@ NO_COMPETITION_DIVINES = {
   "Nordic",
   "Space",
   "Reindeer",
+  "Wind",
 }

@@ -14,6 +14,7 @@ from utils.random_time import random_wait, sleep
 from .care_actions import do_task, feeding, grooming, sleeping
 from .care_utils import set_automates
 from .reindeer import WALK_AUTOMATION
+from .wind import care_wind_horse
 from .divines_actions import (
   DIVINE_ACTIONS,
   DIVINE_CARE,
@@ -31,7 +32,9 @@ BASE_DIR = Path(__file__).resolve().parent.parent.parent
 with open(BASE_DIR / "data" / "divines.json", encoding="utf-8") as f:
   DIVINES = json.load(f)
 
-def take_care_horses(driver, feeding, horse, owner, skip_feeding, fallback):
+def take_care_horses(
+  driver, feeding, horse, owner, skip_feeding, fallback, wind_stable_max_price=None
+):
   if fallback:  # without a fallback only the own stable is used
     check_done_stable(fallback, name="fallback_stable")
   wallet = Wallet(fallback.get("budget") if fallback else None)
@@ -47,7 +50,9 @@ def take_care_horses(driver, feeding, horse, owner, skip_feeding, fallback):
 
   try:
     while(count < horse["amount"]):
-      take_care_one_horse(driver, feeding, owner, skip_feeding, fallback, wallet)
+      take_care_one_horse(
+        driver, feeding, owner, skip_feeding, fallback, wallet, wind_stable_max_price
+      )
 
       count += 1
       is_it_break += 1
@@ -58,15 +63,23 @@ def take_care_horses(driver, feeding, horse, owner, skip_feeding, fallback):
   finally:
     WALK_AUTOMATION.restore(driver)  # the run is over: the walk automation goes back on
 
-def take_care_one_horse(driver, feed, owner, skip_feeding, fallback, wallet=None):
+def take_care_one_horse(
+  driver, feed, owner, skip_feeding, fallback, wallet=None, wind_stable_max_price=None
+):
   horse_name = get_horse_name(driver)
 
   handle_random_ufo(driver)
-  center_automated(driver, owner=owner, fallback=fallback, wallet=wallet)
 
   horse = DIVINES.get(horse_name)
   if not (horse and horse["group"] == "Reindeer"):
     WALK_AUTOMATION.restore(driver)  # no more reindeer: the automation goes back on
+
+  if horse and horse["group"] == "Wind":
+    # Wind horses find their own stable, and an old horse or a poor walk means no care at all
+    care_wind_horse(driver, feed, wind_stable_max_price, wallet)
+    return
+
+  center_automated(driver, owner=owner, fallback=fallback, wallet=wallet)
 
   if horse:
     divine_type = horse["group"]
