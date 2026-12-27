@@ -16,22 +16,22 @@ SPECIALISE_WESTERN = (By.CSS_SELECTOR, "#specialisationWestern button[type='subm
 GEAR_WORDS = {"classic": "classique", "western": "western"}
 
 def grooming(driver):
-  click_button_by_id(driver, "boutonPanser")
+  return click_button_by_id(driver, "boutonPanser")
 
 def sleeping(driver):
-  click_button_by_id(driver, "boutonCoucher")
+  return click_button_by_id(driver, "boutonCoucher")
 
 def give_water(driver):
-  click_button_by_id(driver, "boutonBoire")
+  return click_button_by_id(driver, "boutonBoire")
 
 def give_carrot(driver):
-  click_button_by_id(driver, "boutonCarotte")
+  return click_button_by_id(driver, "boutonCarotte")
 
 def stroke(driver):
-  click_button_by_id(driver, "boutonCaresser")
+  return click_button_by_id(driver, "boutonCaresser")
 
 def give_mash(driver):
-  click_button_by_id(driver, "boutonMash")
+  return click_button_by_id(driver, "boutonMash")
 
 FEEDING_ATTEMPTS = 3
 

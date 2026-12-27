@@ -78,6 +78,7 @@ def test_without_a_wallet_the_max_price_of_the_setting_applies(calls):
 
 
 def test_no_place_anywhere_is_a_warning_and_the_care_goes_on(monkeypatch, caplog):
+    monkeypatch.setattr(center, "has_item", lambda driver, name: False)
     def no_place(*args, **kwargs):
         raise PlaceUnavailable("nothing left")
 
@@ -87,6 +88,7 @@ def test_no_place_anywhere_is_a_warning_and_the_care_goes_on(monkeypatch, caplog
 
 
 def test_an_unexpected_layout_still_stops_the_run(monkeypatch):
+    monkeypatch.setattr(center, "has_item", lambda driver, name: False)
     def odd(*args, **kwargs):
         raise RuntimeError("prices do not rise")
 
