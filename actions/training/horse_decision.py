@@ -16,11 +16,11 @@ WESTERN_COMPETITIONS = {"trail-class", "barrel"}
 
 
 def age_in_months(age):
-    """'24y10m' -> 298 (foals count as 0)."""
-    if age == "foal":
-      return 0
-    years, months = age.rstrip("m").split("y")
-    return int(years) * 12 + int(months)
+  """'24y10m' -> 298 (foals count as 0)."""
+  if age == "foal":
+    return 0
+  years, months = age.rstrip("m").split("y")
+  return int(years) * 12 + int(months)
 
 
 class Action(Enum):

@@ -20,18 +20,20 @@ from selenium.webdriver.common.by import By
 from utils.random_time import sleep
 from utils.waits import click_when_ready
 
-from .care_utils import AGE_CELL, parse_age, set_automates
-from .center import PlaceUnavailable, is_in_stable, search_right_stable
+from ..care.care_utils import AGE_CELL, parse_age, set_automates
+from ..care.center import PlaceUnavailable, is_in_stable, search_right_stable
 from .divines_care import default_care
 from .divines_functions import check_right_special_walk, take_right_special_walk
-from .play import Slider, run_slider
+from ..care.play import Slider, run_slider
 
 logger = logging.getLogger(__name__)
 
 MAX_AGE_YEARS = 3100  # this old or older: not cared for
 MIN_GAIN_PER_HOUR = 5  # a walk must give at least this many percentage points an hour
 FULL = 100  # the gauge is full at this many percent
-MANUAL_MAX_HOURS = 2  # a wind horse can walk 1 or 2 hours at a time: more needed means the automation
+MANUAL_MAX_HOURS = (
+  2  # a wind horse can walk 1 or 2 hours at a time: more needed means the automation
+)
 WALK_PASSES = 3  # how many times the walks are checked again in one round
 STABLE_SEARCH = "tuulihevoset"
 STABLE_DAYS_COLUMN = 8  # the 30 day column of the search results
@@ -169,7 +171,11 @@ def care_wind_horse(driver, feed, wind_stable_max_price=None, wallet=None):
 
   gain = read_gain_per_hour(driver)
   if gain is None or gain < MIN_GAIN_PER_HOUR:
-    logger.info("Tuulihevonen: lenkistä saa %s pistettä tunnissa (alle %d): ei hoideta", gain, MIN_GAIN_PER_HOUR)
+    logger.info(
+      "Tuulihevonen: lenkistä saa %s pistettä tunnissa (alle %d): ei hoideta",
+      gain,
+      MIN_GAIN_PER_HOUR,
+    )
     return False
 
   find_stable(driver, wind_stable_max_price, wallet)

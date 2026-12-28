@@ -5,8 +5,8 @@ import functools
 
 import pytest
 
-from actions.care import grid_solver as gs
-from actions.care.grid_solver import Hint
+from actions.divines import grid_solver as gs
+from actions.divines.grid_solver import Hint
 
 COLUMNS, ROWS = 6, 7  # the real game
 MOVES = 6  # the real game allows six clicks

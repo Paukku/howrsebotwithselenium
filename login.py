@@ -17,9 +17,7 @@ def get_credentials():
   username = os.getenv("howrse_username")
   password = os.getenv("howrse_password")
   if not username or not password:
-    raise RuntimeError(
-      "Missing credentials: set howrse_username and howrse_password in .env"
-    )
+    raise RuntimeError("Missing credentials: set howrse_username and howrse_password in .env")
   return username, password
 
 
@@ -27,7 +25,7 @@ def reject_cookies(driver):
   # The banner is not always shown, so a missing banner is not an error
   try:
     WebDriverWait(driver, 5).until(
-        EC.element_to_be_clickable((By.ID, "onetrust-reject-all-handler"))
+      EC.element_to_be_clickable((By.ID, "onetrust-reject-all-handler"))
     ).click()
   except TimeoutException:
     pass

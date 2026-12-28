@@ -11,6 +11,7 @@ logger = logging.getLogger(__name__)
 FEED_BUTTON = (By.ID, "feed-button")
 VIEW_TIMEOUT = 10
 
+
 def wait_for_feeding_view(driver, timeout=VIEW_TIMEOUT):
   """The feeding view opens a moment after the feeding button is clicked: wait for it.
 
@@ -59,27 +60,19 @@ def feed_horse(driver, full_oats=False):
     press_feed_button(driver)
   return changed
 
-def get_feed_values(driver, section):
-  current = int(driver.find_element(
-      By.CSS_SELECTOR,
-      f".section-{section}-quantity"
-  ).text.split("/")[0].strip())
 
-  target = int(driver.find_element(
-      By.CSS_SELECTOR,
-      f".section-{section}-target"
-  ).text)
+def get_feed_values(driver, section):
+  current = int(
+    driver.find_element(By.CSS_SELECTOR, f".section-{section}-quantity").text.split("/")[0].strip()
+  )
+
+  target = int(driver.find_element(By.CSS_SELECTOR, f".section-{section}-target").text)
 
   return current, target
 
+
 def select_slider_value(driver, slider_id, amount):
   slider_index = amount + 1
-  slider = driver.find_element(
-    By.ID,
-    slider_id
-  )
+  slider = driver.find_element(By.ID, slider_id)
 
-  slider.find_element(
-    By.CSS_SELECTOR,
-    f"li:nth-child({slider_index})"
-  ).click()
+  slider.find_element(By.CSS_SELECTOR, f"li:nth-child({slider_index})").click()

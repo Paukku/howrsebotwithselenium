@@ -3,7 +3,7 @@
 
 import pytest
 
-from actions.care import reindeer
+from actions.divines import reindeer
 
 
 @pytest.fixture

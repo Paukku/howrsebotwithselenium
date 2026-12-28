@@ -4,7 +4,7 @@
 import pytest
 from selenium.common.exceptions import TimeoutException
 
-from actions.care import gem_actions
+from actions.divines import gem_actions
 
 
 class Ufo:

@@ -1,5 +1,6 @@
 target-version = "py312"
 line-length = 100
+indent-width = 2
 
 [lint]
 # E4, E7, E9: import, statement and syntax errors (E722 = bare except is in E7)

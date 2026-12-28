@@ -10,8 +10,8 @@ import logging
 import pytest
 from selenium.common.exceptions import TimeoutException
 
-from actions.care import grid_game as gg
-from actions.care.grid_solver import Hint, all_cells, hint_for
+from actions.divines import grid_game as gg
+from actions.divines.grid_solver import Hint, all_cells, hint_for
 
 COLUMNS, ROWS = 6, 7
 HIDDEN_CLASSES = "grid-game__cell grid-game__cell--hidden cursor-pointer"

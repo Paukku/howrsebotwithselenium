@@ -28,8 +28,10 @@ def horse(monkeypatch):
   monkeypatch.setattr(
     compete,
     "competition",
-    lambda driver, times, selectors, name, **kwargs: events.append(("compete", times, selectors))
-    or (times if events.entered is None else events.entered),
+    lambda driver, times, selectors, name, **kwargs: (
+      events.append(("compete", times, selectors))
+      or (times if events.entered is None else events.entered)
+    ),
   )
 
   def show(specialization=None, equipped=True, gear_style="classic", gains=None, can_compete=True):

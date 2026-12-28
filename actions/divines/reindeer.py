@@ -1,11 +1,11 @@
-# Target: actions/care/reindeer.py
+# Target: actions/divines/reindeer.py
 """The care round of the reindeer (group "Reindeer"): sleigh rides on the slider."""
 
 import logging
 
-from .care_actions import feeding, give_carrot, give_mash, give_water, grooming, stroke
-from .care_utils import set_automates
-from .play import SLEIGH_SLIDER, run_slider
+from ..care.care_actions import feeding, give_carrot, give_mash, give_water, grooming, stroke
+from ..care.care_utils import set_automates
+from ..care.play import SLEIGH_SLIDER, run_slider
 
 logger = logging.getLogger(__name__)
 

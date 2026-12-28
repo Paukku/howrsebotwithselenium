@@ -1,8 +1,8 @@
 import logging
 from selenium.webdriver.common.by import By
 
-from .care_actions import feeding, give_carrot, give_mash, give_water, grooming, stroke
-from .care_utils import set_automates
+from ..care.care_actions import feeding, give_carrot, give_mash, give_water, grooming, stroke
+from ..care.care_utils import set_automates
 from .divines_functions import (
   check_right_special_walk,
   click_button_by_text,
@@ -12,7 +12,6 @@ from .divines_functions import (
 )
 
 logger = logging.getLogger(__name__)
-
 
 
 def solar_system_care(driver, horse, feed):
@@ -25,10 +24,12 @@ def solar_system_care(driver, horse, feed):
   default_care(driver, feed, full_oats=True)
   take_right_special_walk(driver)
 
-def nordic_and_space_care(driver, horse, feed ):
+
+def nordic_and_space_care(driver, horse, feed):
   special_walk_round(driver, horse)
   default_care(driver, feed, full_oats=True)
   special_walk_round(driver, horse)
+
 
 GAUGES = {"Nordic": "block-mondes-nordiques", "Space": "block-alien-gauge"}
 WALK_PASSES = 2  # after a reward the walks are checked again this many times at most
@@ -84,6 +85,7 @@ def walk_pass(driver, divine_type, gauge_id):
   else:
     take_right_special_walk(driver)
 
+
 def default_care(driver, feed, full_oats=False):
   grooming(driver)
   stroke(driver)
@@ -93,20 +95,13 @@ def default_care(driver, feed, full_oats=False):
   give_mash(driver)
   feeding(driver, feed, full_oats)
 
+
 def get_points_needed(driver, gauge_id):
-  gauge = driver.find_element(
-    By.ID,
-    gauge_id
-  )
+  gauge = driver.find_element(By.ID, gauge_id)
 
-  current = int(
-    gauge.get_attribute("data-progression")
-  )
+  current = int(gauge.get_attribute("data-progression"))
 
-  goal_text = driver.find_element(
-    By.CSS_SELECTOR,
-    f"#{gauge_id}-goal span"
-  ).text
+  goal_text = driver.find_element(By.CSS_SELECTOR, f"#{gauge_id}-goal span").text
 
   goal = int(goal_text.split()[0])
 
