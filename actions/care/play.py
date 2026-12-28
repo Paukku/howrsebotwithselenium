@@ -1,4 +1,3 @@
-# Target: actions/care/play.py
 """Playing with a horse: the play tab, its slider and the care round of the toy divines.
 
 The play tab opens with the "Leiki" button (boutonJouer). Its slider (#centerPlaySlider) has

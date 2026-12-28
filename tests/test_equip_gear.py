@@ -1,4 +1,3 @@
-# Target: tests/test_equip_gear.py
 """Tests for equipping gear and specialising a horse (actions/care/care_actions.py)."""
 
 import pytest

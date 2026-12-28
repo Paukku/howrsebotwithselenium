@@ -1,4 +1,3 @@
-# Target: tests/test_compete.py
 """Tests for the COMPETE action (actions/training/compete.py)."""
 
 import pytest

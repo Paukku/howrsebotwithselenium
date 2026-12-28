@@ -1,4 +1,3 @@
-# Target: tests/test_waits.py
 """Tests for the explicit wait and click helpers."""
 
 import pytest

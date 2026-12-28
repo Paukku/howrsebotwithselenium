@@ -1,4 +1,3 @@
-# Target: tests/test_divines_actions.py
 """The reward buttons of the divines."""
 
 from actions.divines import divines_actions

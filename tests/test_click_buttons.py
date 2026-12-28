@@ -1,4 +1,3 @@
-# Target: tests/test_click_buttons.py
 """Tests for the click helpers by button id and for the actions that use them."""
 
 import logging

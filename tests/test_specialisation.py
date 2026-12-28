@@ -1,4 +1,3 @@
-# Target: tests/test_specialisation.py
 """Tests for making a training horse western (actions/training/specialisation.py).
 
 A fake horse changes when a step is run, so that whole routes can be followed.

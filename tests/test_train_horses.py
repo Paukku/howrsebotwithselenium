@@ -1,4 +1,3 @@
-# Target: tests/test_train_horses.py
 """Tests for the training run (actions/training/train_horses.py).
 
 The work on the page is replaced with recorders, so these tests check the order of the

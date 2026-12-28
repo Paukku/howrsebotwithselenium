@@ -1,4 +1,3 @@
-# Target: actions/care/dragon_battle.py
 """The daily dragon battle of the dragon divines.
 
 A dragon has a few hearts. Every action (heal, defend, attack) is a round of the battle,

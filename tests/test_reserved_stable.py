@@ -1,4 +1,3 @@
-# Target: tests/test_reserved_stable.py
 """Tests for moving a horse to a reserved or searched stable (actions/care/center.py)."""
 
 import inspect

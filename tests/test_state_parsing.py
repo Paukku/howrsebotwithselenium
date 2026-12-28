@@ -1,5 +1,3 @@
-# Target: tests/test_state_parsing.py  (run from the repo root: python -m pytest)
-
 from actions.training.state_readers import parse_competition_gains
 
 # Real tooltips from the horse page, as Selenium returns them (HTML decoded)

@@ -1,4 +1,3 @@
-# Target: tests/test_wind.py
 """The wind horses: reading the page, skipping, walking and the storm."""
 
 import pytest

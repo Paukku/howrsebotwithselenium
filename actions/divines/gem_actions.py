@@ -1,4 +1,3 @@
-# Target: actions/care/gem_actions.py
 """Actions of the gemstone divines (group "Gemstone")."""
 
 import logging
