@@ -23,12 +23,14 @@ DURATIONS = (3, 10, 30, 60)  # days
 # The own stable is free and is always booked for this long
 OWN_STABLE_DAYS = 60
 
+
 class PlaceUnavailable(RuntimeError):
   """The owner has no place that can be booked: none is free, or none is within the price limit.
 
   This is the situation where another stable can be tried. Other problems, for example a
   page that does not look as expected, are plain RuntimeErrors.
   """
+
 
 class Wallet:
   """How many equus the bot may still spend on stables in one run. limit None means no cap.
@@ -87,9 +89,7 @@ def check_done_stable(done_stable, name="training.done_stable"):
     raise ValueError(f"{name}: puuttuvat asetukset: {', '.join(missing)}")
   check_stable_offer(done_stable["owner"], done_stable["days"], done_stable["max_price"])
   budget = done_stable.get("budget")
-  if budget is not None and (
-    isinstance(budget, bool) or not isinstance(budget, int) or budget < 0
-  ):
+  if budget is not None and (isinstance(budget, bool) or not isinstance(budget, int) or budget < 0):
     raise ValueError(f"{name}.budget pitää olla kokonaisluku >= 0, nyt {budget!r}.")
 
 
@@ -111,8 +111,8 @@ def duration_buttons(row):
 
 
 def price_of(button):
-    text = "".join(button.text.split())
-    return 0 if text == "Vapaana" else int(text)
+  text = "".join(button.text.split())
+  return 0 if text == "Vapaana" else int(text)
 
 
 def choose_place(rows, days, max_price):
@@ -132,7 +132,9 @@ def choose_place(rows, days, max_price):
 
     prices = [price_of(button) for button in buttons]
     if prices != sorted(prices):
-      raise RuntimeError(f"Hinnat eivät nouse kestojen mukana, joten en tiedä mikä painike on mikä: {texts}")
+      raise RuntimeError(
+        f"Hinnat eivät nouse kestojen mukana, joten en tiedä mikä painike on mikä: {texts}"
+      )
 
     price = prices[DURATIONS.index(days)]
     if price > max_price:
@@ -171,10 +173,10 @@ def confirm_registered(driver, price):
   try:
     WebDriverWait(driver, 10).until(lambda d: not d.find_elements(*REGISTRATION_LINK))
   except TimeoutException as error:
-      raise RuntimeError(
-        f"Maksullinen paikka ({price} equusta) klikattiin, mutta hevonen ei näytä päässeen "
-        "talliin. Tarkista pelistä, onnistuiko varaus, ennen kuin ajat uudelleen."
-      ) from error
+    raise RuntimeError(
+      f"Maksullinen paikka ({price} equusta) klikattiin, mutta hevonen ei näytä päässeen "
+      "talliin. Tarkista pelistä, onnistuiko varaus, ennen kuin ajat uudelleen."
+    ) from error
 
 
 def change_to_reserved_stable(driver, owner, days, max_price):
@@ -211,9 +213,11 @@ def change_to_reserved_stable(driver, owner, days, max_price):
     confirm_registered(driver, price)
   return price
 
+
 def change_to_own_stable(driver, owner):
   """Register the horse in the owner's reserved stable. It is free and booked for 60 days."""
   return change_to_reserved_stable(driver, owner, days=OWN_STABLE_DAYS, max_price=0)
+
 
 def change_to_own_stable_or_fallback(driver, owner, fallback=None, wallet=None):
   """The own stable first. If it has no place left, the fallback stable of the config.
@@ -262,14 +266,15 @@ def move_to_stable(driver, stable, *, done_stable, search_max_price):
   search_name, days = STABLE_SEARCHES[stable]
   return search_right_stable(driver, search_name, days, search_max_price) or 0
 
+
 def center_automated(driver, owner, fallback, wallet=None):
   """Put the horse in the own stable, or in the fallback stable if the own one is full.
 
   If no place can be had within the limits the horse is left without one and the care
   goes on: that is logged as a warning and is not an error.
   """
-  if(has_item(driver, "hypnosin peite")):
-     pass
+  if has_item(driver, "hypnosin peite"):
+    pass
   else:
     try:
       change_to_own_stable_or_fallback(driver, owner, fallback, wallet)
@@ -279,23 +284,35 @@ def center_automated(driver, owner, fallback, wallet=None):
     except WebDriverException:
       pass
 
+
 def center_not_automated(driver):
-  if(has_item(driver, "hypnosin peite")):
+  if has_item(driver, "hypnosin peite"):
     pass
   else:
     try:
-      driver.find_element(By.XPATH, "html/body/div[@id='container']/main/section/section/div[@id='console']/div[@id='sortable']/div[@id='col-left']/div[3]/div/div/div/div/div/div/div[@id='cheval-inscription']/a").click()
+      driver.find_element(
+        By.XPATH,
+        "html/body/div[@id='container']/main/section/section/div[@id='console']/div[@id='sortable']/div[@id='col-left']/div[3]/div/div/div/div/div/div/div[@id='cheval-inscription']/a",
+      ).click()
       task_sleep()
-      driver.find_element(By.XPATH, "html/body/div[@id='container']/main/section/section/ul/li[@id='tab-box-reserve']/div/a").click()
+      driver.find_element(
+        By.XPATH,
+        "html/body/div[@id='container']/main/section/section/ul/li[@id='tab-box-reserve']/div/a",
+      ).click()
       task_sleep()
-      driver.find_element(By.XPATH, "html/body/div[@id='container']/main/section/section/div[@id='boxContent']/table/tbody/tr[3]/td[10]/button").click()
+      driver.find_element(
+        By.XPATH,
+        "html/body/div[@id='container']/main/section/section/div[@id='boxContent']/table/tbody/tr[3]/td[10]/button",
+      ).click()
       task_sleep()
     except WebDriverException:
       pass
 
+
 def change_to_mountain_stable(driver):
   cancel_current_stable(driver)
   search_right_stable(driver, "*bluppivuori klassinen", 6)
+
 
 def select_right_stable(driver):
   forest_skills = forest_skills_left(driver)
@@ -304,67 +321,65 @@ def select_right_stable(driver):
   else:
     search_right_stable(driver, "varsat vuoret 30pv", 8)
 
+
 # Help functions for stable management
 def cancel_current_stable(driver):
-  # 1. Peruuta nykyinen majoitus 
-  driver.find_element( By.XPATH, "//button[.//span[normalize-space()='Peru majoitus']]" ).click() 
-  # 2. Chromen oma vahvistusikkuna 
-  alert = driver.switch_to.alert 
-  alert.accept() 
+  # 1. Peruuta nykyinen majoitus
+  driver.find_element(By.XPATH, "//button[.//span[normalize-space()='Peru majoitus']]").click()
+  # 2. Chromen oma vahvistusikkuna
+  alert = driver.switch_to.alert
+  alert.accept()
   sleep()
+
 
 def is_in_stable(driver):
-  return not bool(driver.find_elements(
-    By.CSS_SELECTOR,
-    "a[href*='centreInscription']"
-  ))
+  return not bool(driver.find_elements(By.CSS_SELECTOR, "a[href*='centreInscription']"))
+
 
 def open_registration(driver):
-  driver.find_element(
-    By.CSS_SELECTOR,
-    "a[href*='centreInscription']"
-  ).click()
+  driver.find_element(By.CSS_SELECTOR, "a[href*='centreInscription']").click()
   sleep()
+
 
 def open_vip_search(driver):
   driver.find_element(By.CSS_SELECTOR, "div.select-vip").click()
   sleep()
 
+
 def select_stable(driver, search_name):
   driver.find_element(
-      By.XPATH,
-      f"//span[contains(@class,'vip-search-label') and normalize-space()='{search_name}']"
+    By.XPATH,
+    f"//span[contains(@class,'vip-search-label') and normalize-space()='{search_name}']",
   ).click()
   sleep()
 
+
 def register_first_stable(driver, days, max_price):
-    """Book the first place of the search. Never pays more than max_price equus."""
-    row = driver.find_element(
-        By.XPATH,
-        "//table[@id='table-0']/tbody/tr[1]"
+  """Book the first place of the search. Never pays more than max_price equus."""
+  row = driver.find_element(By.XPATH, "//table[@id='table-0']/tbody/tr[1]")
+
+  cells = row.find_elements(By.TAG_NAME, "td")
+
+  button = cells[days].find_element(By.TAG_NAME, "button")  # 30 pv sarake
+
+  text = "".join(button.text.split())
+  try:
+    price = price_of(button)
+  except ValueError:
+    raise RuntimeError(
+      f"En tunnistanut haun painikkeen hintaa (teksti {text!r}), joten en klikkaa sitä."
+    ) from None
+  if price > max_price:
+    raise PlaceUnavailable(
+      f"Haun ensimmäinen paikka maksaa {price} equusta, enimmäishinta on {max_price}."
     )
 
-    cells = row.find_elements(By.TAG_NAME, "td")
+  button.click()
+  sleep()
+  if price > 0:
+    confirm_registered(driver, price)
+  return price
 
-    button = cells[days].find_element(By.TAG_NAME, "button")   # 30 pv sarake
-
-    text = "".join(button.text.split())
-    try:
-      price = price_of(button)
-    except ValueError:
-      raise RuntimeError(
-        f"En tunnistanut haun painikkeen hintaa (teksti {text!r}), joten en klikkaa sitä."
-      ) from None
-    if price > max_price:
-      raise PlaceUnavailable(
-        f"Haun ensimmäinen paikka maksaa {price} equusta, enimmäishinta on {max_price}."
-      )
-
-    button.click()
-    sleep()
-    if price > 0:
-      confirm_registered(driver, price)
-    return price
 
 def search_right_stable(driver, search_name, days, max_price):
 
@@ -375,6 +390,7 @@ def search_right_stable(driver, search_name, days, max_price):
   open_vip_search(driver)
   select_stable(driver, search_name)
   return register_first_stable(driver, days, max_price)
+
 
 def forest_skills_left(driver):
   forest_walk = driver.find_element(By.ID, "boutonBalade-foret")

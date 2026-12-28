@@ -15,7 +15,12 @@ from actions.care.care_actions import do_task, feeding, grooming, sleeping
 from actions.care.care_utils import set_automates
 from actions.divines.reindeer import WALK_AUTOMATION
 from actions.divines.wind import care_wind_horse
-from actions.divines.divines_actions import DIVINE_GROUPS, DivineGroup, run_horse_extra, run_horse_first
+from actions.divines.divines_actions import (
+  DIVINE_GROUPS,
+  DivineGroup,
+  run_horse_extra,
+  run_horse_first,
+)
 from actions.divines.divines_functions import close_popup_if_present, divine_competition
 
 logger = logging.getLogger(__name__)
@@ -25,6 +30,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
 with open(BASE_DIR / "data" / "divines.json", encoding="utf-8") as f:
   DIVINES = json.load(f)
+
 
 def take_care_horses(
   driver, feeding, horse, owner, skip_feeding, fallback, wind_stable_max_price=None
@@ -43,7 +49,7 @@ def take_care_horses(
   set_automates(driver, "competition", enabled=True)
 
   try:
-    while(count < horse["amount"]):
+    while count < horse["amount"]:
       take_care_one_horse(
         driver, feeding, owner, skip_feeding, fallback, wallet, wind_stable_max_price
       )
@@ -56,6 +62,7 @@ def take_care_horses(
       sleep()
   finally:
     WALK_AUTOMATION.restore(driver)  # the run is over: the walk automation goes back on
+
 
 def take_care_one_horse(
   driver, feed, owner, skip_feeding, fallback, wallet=None, wind_stable_max_price=None
@@ -92,13 +99,13 @@ def take_care_one_horse(
     if group.competes:
       divine_competition(driver)
 
-  
   do_task(driver)
   grooming(driver)
   sleeping(driver)
   feeding(driver, feed, skip_feeding=skip_feeding)
   run_horse_extra(driver, horse)
-  
+
+
 def get_group(horse):
   """The DivineGroup of a divines.json horse, or None for an ordinary horse."""
   if not horse:
@@ -119,9 +126,11 @@ def do_divine_action(driver, group):
     if claimed:
       close_popup_if_present(driver)
 
+
 def randomNumberOfHorses():
   horse = random.randint(18, 170)
   return horse
+
 
 def check_break(break_after, is_it_break):
   if is_it_break == break_after:
@@ -132,21 +141,22 @@ def check_break(break_after, is_it_break):
   else:
     return break_after
 
+
 def get_horse_name(driver):
   horse_name = driver.find_element(By.CSS_SELECTOR, "h1.horse-name a").text
   return horse_name
 
+
 def get_divine_type(horse_name):
   return DIVINES.get(horse_name)
+
 
 def handle_random_ufo(driver):
   try:
     # Odotetaan hetki ilmestyykö UFO
     ufo = WebDriverWait(driver, 2).until(
-        EC.presence_of_element_located(
-          (By.CSS_SELECTOR, ".ufo--moving_classic-ufo")
-        )
-      )
+      EC.presence_of_element_located((By.CSS_SELECTOR, ".ufo--moving_classic-ufo"))
+    )
 
     logger.info("Random UFO löytyi.")
 
@@ -154,9 +164,7 @@ def handle_random_ufo(driver):
     logger.info("UFO klikattu. Odotetaan popupia.")
 
     # Odotetaan että popup ilmestyy
-    WebDriverWait(driver, 3).until(
-      EC.visibility_of_element_located((By.ID, "ufoBoxPopup"))
-    )
+    WebDriverWait(driver, 3).until(EC.visibility_of_element_located((By.ID, "ufoBoxPopup")))
     logger.info("UFO-popup löytyi. Suljetaan.")
 
     # Suljetaan popup ruksista
@@ -166,9 +174,7 @@ def handle_random_ufo(driver):
     """)
     logger.info("Popupin sulkemista odotetaan.")
 
-    WebDriverWait(driver, 3).until(
-      EC.invisibility_of_element_located((By.ID, "ufoBoxPopup"))
-    )
+    WebDriverWait(driver, 3).until(EC.invisibility_of_element_located((By.ID, "ufoBoxPopup")))
 
     logger.info("Random UFO käsitelty.")
 

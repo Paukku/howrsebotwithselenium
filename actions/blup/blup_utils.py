@@ -14,7 +14,6 @@ from .blup_days.blup_days import BLUP_DAYS
 logger = logging.getLogger(__name__)
 
 
-
 def age_up(driver):
   old_age = get_horse_age(driver)
   click_when_ready(driver, (By.ID, "boutonVieillir"), timeout=3, use_js=True, pause=short_sleep)
@@ -23,6 +22,7 @@ def age_up(driver):
   WebDriverWait(driver, 15, ignored_exceptions=(StaleElementReferenceException,)).until(
     lambda d: get_horse_age(d) != old_age
   )
+
 
 def get_blup_days(driver):
   breed = get_horse_breed(driver)
@@ -33,11 +33,10 @@ def get_blup_days(driver):
 
   return BLUP_DAYS[breed]
 
+
 def get_horse_breed(driver):
-  return driver.find_element(
-    By.XPATH,
-    "//td[.//strong[normalize-space()='Rotu:']]//a"
-  ).text.strip()
+  return driver.find_element(By.XPATH, "//td[.//strong[normalize-space()='Rotu:']]//a").text.strip()
+
 
 def get_new_foal_id(driver):
 

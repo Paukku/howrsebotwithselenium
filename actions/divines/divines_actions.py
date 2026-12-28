@@ -25,6 +25,7 @@ def click_first_enabled(driver, button_ids):
 
 logger = logging.getLogger(__name__)
 
+
 @dataclass(frozen=True)
 class DivineGroup:
   """Everything the bot does for one divine group. The empty default means nothing special."""

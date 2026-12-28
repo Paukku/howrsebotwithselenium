@@ -30,19 +30,19 @@ logger = logging.getLogger(__name__)
 
 # Tasks that take only the driver
 SIMPLE_TASKS = {
-    "metsä": forest_walk,
-    "vuori": mountain_walk,
-    "ranta": beach_walk,
-    "tallinvaihto": change_to_mountain_stable,
-    "varusteet": equip_classic_gear,
-    "lajinvaihto": change_specialization,
-    "silitä": stroke,
-    "ape": give_mash,
+  "metsä": forest_walk,
+  "vuori": mountain_walk,
+  "ranta": beach_walk,
+  "tallinvaihto": change_to_mountain_stable,
+  "varusteet": equip_classic_gear,
+  "lajinvaihto": change_specialization,
+  "silitä": stroke,
+  "ape": give_mash,
 }
 
 # Tasks that also need the owner of the reserved stable (blup.own_stable_owner in the config)
 OWNER_TASKS = {
-    "metsätalli": change_to_own_stable,
+  "metsätalli": change_to_own_stable,
 }
 
 # Auto-training tasks: the task name is also the training type
@@ -50,14 +50,15 @@ TRAINING_TASKS = {"koulu", "laukka", "este", "ravi", "nopeus", "kestävyys"}
 
 # Competitions are written as "<name> <amount>", e.g. "estekisat 3"
 COMPETITION_TASKS = {
-    "estekisat": jumping_competition,
-    "koulukisat": dressage_competition,
-    "maastokisat": cross_competition,
+  "estekisat": jumping_competition,
+  "koulukisat": dressage_competition,
+  "maastokisat": cross_competition,
 }
 
 # Competitions that have to be filled in by hand
 MANUAL_TASKS = {"RAVIKISAT", "MAASTOKISAT"}
 BLUP_END_AGE = "10y0m"
+
 
 def is_known_task(task):
   name = task.split()[0]
@@ -91,6 +92,7 @@ def run_task(driver, task, owner=None):
   else:
     raise ValueError(f"Tuntematon BLUP-tehtävä: {task}")
 
+
 def run_blup(driver, amount, start_horse_id, feed, owner):
   horse_id = start_horse_id
   amount = int(amount)
@@ -99,7 +101,6 @@ def run_blup(driver, amount, start_horse_id, feed, owner):
   driver.get(f"https://www.howrse.fi/elevage/chevaux/cheval?id={horse_id}")
 
   for i in range(amount):
-
     logger.info(f"=== BLUP {i + 1}/{amount} ===")
     logger.info(f"Hevonen: {horse_id}")
 
@@ -113,13 +114,16 @@ def run_blup(driver, amount, start_horse_id, feed, owner):
 
     logger.info(f"Seuraava BLUP-hevonen: {horse_id}")
 
+
 def breed_horse(driver, horse_id):
-  input("Astuta ja saa uusi bluppi, mene uuden blupin sivuille ja ikäännytä 1v6kk. Sitten paina enter")
+  input(
+    "Astuta ja saa uusi bluppi, mene uuden blupin sivuille ja ikäännytä 1v6kk. Sitten paina enter"
+  )
+
 
 def prepare_foal(driver):
 
   while True:
-
     age = get_horse_age(driver)
 
     logger.info(f"Varsan ikä: {age}")
@@ -134,11 +138,12 @@ def prepare_foal(driver):
     grooming(driver)
     age_up(driver)
 
+
 def blup_horse(driver, horse_id, feed, owner):
   prepare_foal(driver)
   while True:
-    age = get_horse_age(driver) 
-    
+    age = get_horse_age(driver)
+
     blup_days = get_blup_days(driver)
 
     if age == BLUP_END_AGE:
@@ -148,12 +153,13 @@ def blup_horse(driver, horse_id, feed, owner):
 
     if age not in blup_days:
       logger.info(f"Ikää {age} ei löydy BLUP_DAYS-listasta.")
-      return    
+      return
 
     blup_day(driver, blup_days, feed, owner)
 
+
 def blup_day(driver, blup_days, feed, owner):
-  age = get_horse_age(driver) 
+  age = get_horse_age(driver)
 
   if age not in blup_days:
     logger.info(f"Ikää {age} ei löydy BLUP_DAYS-listasta.")

@@ -31,7 +31,9 @@ logger = logging.getLogger(__name__)
 MAX_AGE_YEARS = 3100  # this old or older: not cared for
 MIN_GAIN_PER_HOUR = 5  # a walk must give at least this many percentage points an hour
 FULL = 100  # the gauge is full at this many percent
-MANUAL_MAX_HOURS = 2  # a wind horse can walk 1 or 2 hours at a time: more needed means the automation
+MANUAL_MAX_HOURS = (
+  2  # a wind horse can walk 1 or 2 hours at a time: more needed means the automation
+)
 WALK_PASSES = 3  # how many times the walks are checked again in one round
 STABLE_SEARCH = "tuulihevoset"
 STABLE_DAYS_COLUMN = 8  # the 30 day column of the search results
@@ -169,7 +171,11 @@ def care_wind_horse(driver, feed, wind_stable_max_price=None, wallet=None):
 
   gain = read_gain_per_hour(driver)
   if gain is None or gain < MIN_GAIN_PER_HOUR:
-    logger.info("Tuulihevonen: lenkistä saa %s pistettä tunnissa (alle %d): ei hoideta", gain, MIN_GAIN_PER_HOUR)
+    logger.info(
+      "Tuulihevonen: lenkistä saa %s pistettä tunnissa (alle %d): ei hoideta",
+      gain,
+      MIN_GAIN_PER_HOUR,
+    )
     return False
 
   find_stable(driver, wind_stable_max_price, wallet)

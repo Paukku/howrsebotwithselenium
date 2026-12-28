@@ -37,74 +37,74 @@ SKIP_INTERVAL = 0.6  # seconds between two presses of "Ohita"
 
 
 def retry_stale(read, tries=None):
-    """Run `read` again when the page replaced an element under it (the battle redraws a lot).
+  """Run `read` again when the page replaced an element under it (the battle redraws a lot).
 
-    `read` has to look the elements up itself, so every try starts from fresh ones. The error
-    is raised only when the last try is stale too.
-    """
-    tries = tries or STALE_TRIES
-    for attempt in range(tries):
-        try:
-            return read()
-        except StaleElementReferenceException:
-            if attempt == tries - 1:
-                raise
-            time.sleep(STALE_PAUSE)
+  `read` has to look the elements up itself, so every try starts from fresh ones. The error
+  is raised only when the last try is stale too.
+  """
+  tries = tries or STALE_TRIES
+  for attempt in range(tries):
+    try:
+      return read()
+    except StaleElementReferenceException:
+      if attempt == tries - 1:
+        raise
+      time.sleep(STALE_PAUSE)
 
 
 def hearts_left(driver):
-    """(hearts left, hearts in all). (0, 0) if the page has no battle."""
+  """(hearts left, hearts in all). (0, 0) if the page has no battle."""
 
-    def read():
-        hearts = driver.find_elements(*HEARTS)
-        left = [h for h in hearts if LOST_HEART not in (h.get_attribute("class") or "")]
-        return len(left), len(hearts)
+  def read():
+    hearts = driver.find_elements(*HEARTS)
+    left = [h for h in hearts if LOST_HEART not in (h.get_attribute("class") or "")]
+    return len(left), len(hearts)
 
-    return retry_stale(read)
+  return retry_stale(read)
 
 
 def usable_actions(driver):
-    """The ids of the action buttons that exist and are not disabled."""
+  """The ids of the action buttons that exist and are not disabled."""
 
-    def read():
-        usable = []
-        for button_id in ACTION_IDS:
-            found = driver.find_elements(By.ID, button_id)
-            if found and DISABLED not in (found[0].get_attribute("class") or ""):
-                usable.append(button_id)
-        return usable
+  def read():
+    usable = []
+    for button_id in ACTION_IDS:
+      found = driver.find_elements(By.ID, button_id)
+      if found and DISABLED not in (found[0].get_attribute("class") or ""):
+        usable.append(button_id)
+    return usable
 
-    return retry_stale(read)
+  return retry_stale(read)
 
 
 def click_by_id(driver, locator):
-    """Click the first element of the locator with JavaScript. Returns False if it is not there.
+  """Click the first element of the locator with JavaScript. Returns False if it is not there.
 
-    The element is looked up again for every try: the animation replaces the buttons.
-    """
+  The element is looked up again for every try: the animation replaces the buttons.
+  """
 
-    def read():
-        found = driver.find_elements(*locator)
-        if not found:
-            return False
-        driver.execute_script("arguments[0].click();", found[0])
-        return True
+  def read():
+    found = driver.find_elements(*locator)
+    if not found:
+      return False
+    driver.execute_script("arguments[0].click();", found[0])
+    return True
 
-    try:
-        return retry_stale(read)
-    except StaleElementReferenceException:
-        return False
+  try:
+    return retry_stale(read)
+  except StaleElementReferenceException:
+    return False
 
 
 def wait_for(condition, timeout):
-    """Poll until the condition is true. Returns whether it became true in time."""
-    end = time.monotonic() + timeout
-    while True:
-        if condition():
-            return True
-        if time.monotonic() >= end:
-            return False
-        time.sleep(0.2)
+  """Poll until the condition is true. Returns whether it became true in time."""
+  end = time.monotonic() + timeout
+  while True:
+    if condition():
+      return True
+    if time.monotonic() >= end:
+      return False
+    time.sleep(0.2)
 
 
 def popup_visible(driver):
@@ -130,7 +130,9 @@ def skip_fight_popup(driver):
   while popup_visible(driver):
     click_by_id(driver, SKIP_BUTTON)
     if time.monotonic() >= end:
-      logger.warning("Taisteluanimaatio ei sulkeutunut Ohita-napilla %d s kuluessa", POPUP_CLOSE_WAIT)
+      logger.warning(
+        "Taisteluanimaatio ei sulkeutunut Ohita-napilla %d s kuluessa", POPUP_CLOSE_WAIT
+      )
       break
     time.sleep(SKIP_INTERVAL)
   sleep()
@@ -138,61 +140,61 @@ def skip_fight_popup(driver):
 
 
 def play_dragon_battle(driver, rng=random):
-    """Play rounds with a random action until the hearts run out.
+  """Play rounds with a random action until the hearts run out.
 
-    Returns the number of rounds played. Does nothing, and returns 0, if the page has no
-    battle or no hearts are left.
-    """
-    left, total = hearts_left(driver)
-    if total == 0:
-        return 0
-    if left == 0:
-        logger.info("Lohikäärmeen sydämet ovat loppu: taistelua ei pelata")
-        return 0
+  Returns the number of rounds played. Does nothing, and returns 0, if the page has no
+  battle or no hearts are left.
+  """
+  left, total = hearts_left(driver)
+  if total == 0:
+    return 0
+  if left == 0:
+    logger.info("Lohikäärmeen sydämet ovat loppu: taistelua ei pelata")
+    return 0
 
-    rounds = 0
-    stalls = 0
-    while left > 0 and rounds < MAX_ROUNDS:
-        try:
-            options = usable_actions(driver)
-            if not options:
-                logger.info("Taistelun toimintoja ei ole käytettävissä: lopetetaan")
-                break
+  rounds = 0
+  stalls = 0
+  while left > 0 and rounds < MAX_ROUNDS:
+    try:
+      options = usable_actions(driver)
+      if not options:
+        logger.info("Taistelun toimintoja ei ole käytettävissä: lopetetaan")
+        break
 
-            action = rng.choice(options)
-            logger.info("Taistelu: %s (sydämiä %d/%d)", action, left, total)
-            clicked = click_by_id(driver, (By.ID, action))
-            rounds += 1
+      action = rng.choice(options)
+      logger.info("Taistelu: %s (sydämiä %d/%d)", action, left, total)
+      clicked = click_by_id(driver, (By.ID, action))
+      rounds += 1
 
-            popup_seen = skip_fight_popup(driver) if clicked else False
-            close_popup_if_present(driver)  # the reward comes as a popup when the gauge is full
+      popup_seen = skip_fight_popup(driver) if clicked else False
+      close_popup_if_present(driver)  # the reward comes as a popup when the gauge is full
 
-            new_left, _ = hearts_left(driver)
-        except WebDriverException as error:
-            # One bad round must not stop the whole care run
-            logger.warning("Taistelukierros epäonnistui (%s): yritetään uudelleen", type(error).__name__)
-            rounds += 1
-            stalls += 1
-            if stalls >= MAX_STALLS:
-                logger.warning("Taistelu ei edennyt %d kierrokseen: lopetetaan", stalls)
-                break
-            time.sleep(STALE_PAUSE)
-            left, _ = retry_page_read(driver, left, total)
-            continue
+      new_left, _ = hearts_left(driver)
+    except WebDriverException as error:
+      # One bad round must not stop the whole care run
+      logger.warning("Taistelukierros epäonnistui (%s): yritetään uudelleen", type(error).__name__)
+      rounds += 1
+      stalls += 1
+      if stalls >= MAX_STALLS:
+        logger.warning("Taistelu ei edennyt %d kierrokseen: lopetetaan", stalls)
+        break
+      time.sleep(STALE_PAUSE)
+      left, _ = retry_page_read(driver, left, total)
+      continue
 
-        stalls = 0 if popup_seen or new_left != left else stalls + 1
-        left = new_left
-        if stalls >= MAX_STALLS:
-            logger.warning("Taistelu ei edennyt %d kierrokseen: lopetetaan", stalls)
-            break
+    stalls = 0 if popup_seen or new_left != left else stalls + 1
+    left = new_left
+    if stalls >= MAX_STALLS:
+      logger.warning("Taistelu ei edennyt %d kierrokseen: lopetetaan", stalls)
+      break
 
-    logger.info("Taistelu päättyi: %d kierrosta, sydämiä jäljellä %d", rounds, left)
-    return rounds
+  logger.info("Taistelu päättyi: %d kierrosta, sydämiä jäljellä %d", rounds, left)
+  return rounds
 
 
 def retry_page_read(driver, left, total):
-    """The hearts after a failed round, or the old numbers if the page cannot be read."""
-    try:
-        return hearts_left(driver)
-    except WebDriverException:
-        return left, total
+  """The hearts after a failed round, or the old numbers if the page cannot be read."""
+  try:
+    return hearts_left(driver)
+  except WebDriverException:
+    return left, total
