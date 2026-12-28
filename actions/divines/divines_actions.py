@@ -1,20 +1,21 @@
 import logging
+from collections.abc import Callable
+from dataclasses import dataclass
 from functools import partial
 
-from ..care.care_actions import give_carrot, give_water
-from ..care.care_utils import click_button_by_id, click_button_by_text, click_if_enabled
-from .divines_care import nordic_and_space_care, solar_system_care
-from .divines_functions import (
+from actions.care.care_actions import give_carrot, give_water
+from actions.care.care_utils import click_button_by_id, click_button_by_text, click_if_enabled
+from actions.divines.divines_care import nordic_and_space_care, solar_system_care
+from actions.divines.divines_functions import (
   scratch_divine,
   spice_horse,
   take_japanese_ufo,
 )
-from .dragon_battle import play_dragon_battle
-from .gem_actions import take_ufo
-from .grid_game import play_grid_game
-from ..care.play import toy_care
-from .reindeer import reindeer_care
-from .wind import care_wind_horse
+from actions.divines.dragon_battle import play_dragon_battle
+from actions.divines.gem_actions import take_ufo, visit_player_page
+from actions.divines.grid_game import play_grid_game
+from actions.divines.play import toy_care
+from actions.divines.reindeer import reindeer_care
 
 
 def click_first_enabled(driver, button_ids):
@@ -24,61 +25,89 @@ def click_first_enabled(driver, button_ids):
 
 logger = logging.getLogger(__name__)
 
-DIVINE_ACTIONS = {
-  "UltraPowerForce": partial(click_button_by_id, button_id="boutonMash"),
-  "Fire": partial(click_button_by_id, button_id="boutonCarotte"),
-  "Fairy Tales": partial(click_button_by_id, button_id="boutonFairyTalesRead"),
-  "Musketeers": partial(click_button_by_id, button_id="boutonMusketeerAsk"),
-  "Celtic": partial(click_button_by_id, button_id="boutonDivination"),
-  "Tea": partial(click_button_by_id, button_id="boutonBoire"),
-  "Maori": partial(click_button_by_text, text="Tarkkaile"),
-  "Stellar": play_grid_game,
-  "Sherlock Holmes": play_grid_game,
-  "Dragon": play_dragon_battle,  # check the group name in divines.json
+@dataclass(frozen=True)
+class DivineGroup:
+  """Everything the bot does for one divine group. The empty default means nothing special."""
 
-  "Egyptian": scratch_divine,
-  "Shark": scratch_divine,
-  "Japanese": take_japanese_ufo,
-  "Spice": spice_horse,
-  
-}
+  action: Callable | None = None  # done first on the horse page: play, read, scratch, ...
+  reward: Callable | None = None  # claims the reward (the popup is closed after it)
+  care: Callable | None = None  # care(driver, horse, feed), used with the rule skip_normal_care
+  competes: bool = True  # False: the group has no competitions
+  finds_own_stable: bool = False  # True: the group's care looks for its own stable (wind horses)
 
-REWARD_BUTTONS = {
-  "Fire": partial(click_if_enabled,  button_id="boutonFireKdow"),
-  "Tea": partial(click_if_enabled, button_id="boutonTeaKdow"),
-  "Spice": partial(click_if_enabled, button_id="boutonSpiceKdow"),
-  "Marble": partial(click_if_enabled, button_id="boutonRocksKdow"),
-  "Stellar": partial(click_if_enabled, button_id="boutonStellarKdow"),
-  "Hrim": partial(click_if_enabled, button_id="doRosee" ),
-  "Celtic": partial(click_button_by_text, text="Hae palkinto"),
-  "Fairy Tales": partial(click_button_by_text, text="Hae palkinto"),
-  "Art": partial(click_button_by_text, text="Lunasta"),
-  "Mystic": partial(click_button_by_text, text="Hanki"),
-  "Metallic": partial(click_if_enabled, button_id="boutonMetalsKdow"),
-  "Musketeers": partial(click_button_by_text, text="Hanki"),
-  "Maori": partial(click_button_by_text, text="Hae palkinto"),
-  "Space": partial(click_button_by_text, text="Hae palkinto"),
-  "Mordic": partial(click_button_by_text, text="Hae palkinto"),
-  "UltraPowerForce": partial(
-    click_first_enabled, button_ids=("boutonMechaTransfer", "boutonMechaKdow")
+
+def button(button_id):
+  return partial(click_button_by_id, button_id=button_id)
+
+
+def enabled_button(button_id):
+  return partial(click_if_enabled, button_id=button_id)
+
+
+def text_button(text):
+  return partial(click_button_by_text, text=text)
+
+
+# Every group of data/divines.json must be here, also those with nothing special: a test fails
+# for a missing or an unknown group, so a new group is always a deliberate choice.
+DIVINE_GROUPS = {
+  "Art": DivineGroup(reward=text_button("Lunasta")),
+  "Celtic": DivineGroup(action=button("boutonDivination"), reward=text_button("Hae palkinto")),
+  "Chinese": DivineGroup(),
+  "Christmas": DivineGroup(),
+  "Crossover": DivineGroup(),
+  "Dessert": DivineGroup(),
+  "Dragon": DivineGroup(action=play_dragon_battle),
+  "Egyptian": DivineGroup(action=scratch_divine),
+  "Etria": DivineGroup(),
+  "Fairy Tales": DivineGroup(
+    action=button("boutonFairyTalesRead"), reward=text_button("Hae palkinto")
   ),
-  "Greek": partial(click_button_by_text, text="Hanki"),
-  "Vegetable": partial(click_button_by_text, text="Hanki"),
-  "Toy": partial(click_button_by_text, text="Hanki"),
-  }
-
-DIVINE_CARE = {
-  "Vegetable": partial(click_button_by_id, button_id="boutonCarotte"),
-  "Toy": toy_care,
-  "Solar System": solar_system_care,
-  "Nordic": nordic_and_space_care,
-  "Space": nordic_and_space_care,
-  "Reindeer": reindeer_care,
-  "Wind": care_wind_horse,
+  "Fire": DivineGroup(action=button("boutonCarotte"), reward=enabled_button("boutonFireKdow")),
+  "Gemstone": DivineGroup(),  # on hold: the extras of single horses are in divines.json
+  "Grail": DivineGroup(),
+  "Greek": DivineGroup(reward=text_button("Hanki")),
+  "Hrim": DivineGroup(reward=enabled_button("doRosee")),
+  "Japanese": DivineGroup(action=take_japanese_ufo),
+  "Love": DivineGroup(),
+  "Maori": DivineGroup(action=text_button("Tarkkaile"), reward=text_button("Hae palkinto")),
+  "Marble": DivineGroup(reward=enabled_button("boutonRocksKdow")),
+  "Metallic": DivineGroup(reward=enabled_button("boutonMetalsKdow")),
+  "Mushroom": DivineGroup(),
+  "Musketeers": DivineGroup(action=button("boutonMusketeerAsk"), reward=text_button("Hanki")),
+  "Mystic": DivineGroup(reward=text_button("Hanki")),
+  "Nordic": DivineGroup(care=nordic_and_space_care, competes=False),
+  "Prehistoric": DivineGroup(),
+  "Rainbow": DivineGroup(),
+  "Reindeer": DivineGroup(care=reindeer_care, competes=False),
+  "Sherlock Holmes": DivineGroup(action=play_grid_game),
+  "Solar System": DivineGroup(care=solar_system_care, competes=False),
+  "Space": DivineGroup(
+    care=nordic_and_space_care, reward=text_button("Hae palkinto"), competes=False
+  ),
+  "Spice": DivineGroup(action=spice_horse, reward=enabled_button("boutonSpiceKdow")),
+  "Stellar": DivineGroup(action=play_grid_game, reward=enabled_button("boutonStellarKdow")),
+  "Tea": DivineGroup(action=button("boutonBoire"), reward=enabled_button("boutonTeaKdow")),
+  "Toy": DivineGroup(care=toy_care, reward=text_button("Hanki")),
+  "UltraPowerForce": DivineGroup(
+    action=button("boutonMash"),
+    reward=partial(click_first_enabled, button_ids=("boutonMechaTransfer", "boutonMechaKdow")),
+  ),
+  "Vegetable": DivineGroup(reward=text_button("Hanki")),
+  "Water": DivineGroup(),
+  "Wind": DivineGroup(competes=False, finds_own_stable=True),
+  "Zodiac": DivineGroup(),
 }
 
-# Extra actions of a single horse. A horse of divines.json asks for one with "extra", for
-# example {"group": "Gemstone", "extra": "water"} for a quartz. Normal care is done too.
+# Actions of a single horse, named in data/divines.json:
+#   "first": done before anything else on the horse page (before the stable and the care)
+#   "extra": done after the normal care
+# For example {"group": "Gemstone", "extra": "water"} for a quartz.
+HORSE_FIRST = {
+  "ufo": take_ufo,  # gypse is a ufo on its own page: it has to be caught first
+  "visit_page": visit_player_page,  # sapphire: visit the player it waits at
+}
+
 HORSE_EXTRAS = {
   "water": give_water,
   "carrot": give_carrot,
@@ -86,23 +115,22 @@ HORSE_EXTRAS = {
 }
 
 
-def run_horse_extra(driver, horse):
-  """Do the extra action the horse asks for. Returns False if it has none."""
-  name = horse.get("extra") if horse else None
+def run_named(actions, key, driver, horse):
+  """Do the action the horse asks for with the field `key`. Returns False if it has none."""
+  name = horse.get(key) if horse else None
   if not name:
     return False
-  action = HORSE_EXTRAS.get(name)
+  action = actions.get(name)
   if action is None:
-    logger.warning("Tuntematon extra-toiminto %r hevoselle: ohitetaan", name)
+    logger.warning("Tuntematon %s-toiminto %r hevoselle: ohitetaan", key, name)
     return False
   action(driver)
   return True
 
 
-NO_COMPETITION_DIVINES = {
-  "Solar System",
-  "Nordic",
-  "Space",
-  "Reindeer",
-  "Wind",
-}
+def run_horse_first(driver, horse):
+  return run_named(HORSE_FIRST, "first", driver, horse)
+
+
+def run_horse_extra(driver, horse):
+  return run_named(HORSE_EXTRAS, "extra", driver, horse)

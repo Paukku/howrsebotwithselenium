@@ -1,7 +1,7 @@
 # Target: tests/test_divines_actions.py
 """The reward buttons of the divines."""
 
-from actions.care import divines_actions
+from actions.divines import divines_actions
 
 
 def test_the_first_enabled_button_is_clicked_and_the_rest_are_left(monkeypatch):

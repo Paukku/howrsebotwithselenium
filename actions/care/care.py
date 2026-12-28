@@ -11,18 +11,12 @@ from selenium.webdriver.support.ui import WebDriverWait
 from actions.care.center import Wallet, center_automated, check_done_stable
 from utils.random_time import random_wait, sleep
 
-from .care_actions import do_task, feeding, grooming, sleeping
-from .care_utils import set_automates
-from .reindeer import WALK_AUTOMATION
-from .wind import care_wind_horse
-from .divines_actions import (
-  DIVINE_ACTIONS,
-  DIVINE_CARE,
-  NO_COMPETITION_DIVINES,
-  REWARD_BUTTONS,
-  run_horse_extra,
-)
-from .divines_functions import close_popup_if_present, divine_competition
+from actions.care.care_actions import do_task, feeding, grooming, sleeping
+from actions.care.care_utils import set_automates
+from actions.divines.reindeer import WALK_AUTOMATION
+from actions.divines.wind import care_wind_horse
+from actions.divines.divines_actions import DIVINE_GROUPS, DivineGroup, run_horse_extra, run_horse_first
+from actions.divines.divines_functions import close_popup_if_present, divine_competition
 
 logger = logging.getLogger(__name__)
 
@@ -71,10 +65,12 @@ def take_care_one_horse(
   handle_random_ufo(driver)
 
   horse = DIVINES.get(horse_name)
+  group = get_group(horse)
+  run_horse_first(driver, horse)  # for example the ufo of gypse comes before everything else
   if not (horse and horse["group"] == "Reindeer"):
     WALK_AUTOMATION.restore(driver)  # no more reindeer: the automation goes back on
 
-  if horse and horse["group"] == "Wind":
+  if group and group.finds_own_stable:
     # Wind horses find their own stable, and an old horse or a poor walk means no care at all
     care_wind_horse(driver, feed, wind_stable_max_price, wallet)
     return
@@ -83,18 +79,17 @@ def take_care_one_horse(
 
   if horse:
     divine_type = horse["group"]
-    do_divine_action(driver, divine_type)
+    logger.info(divine_type)
+    do_divine_action(driver, group)
 
     rules = horse.get("rules", [])
 
     if "skip_normal_care" in rules:
       if "skip_divine_care" not in rules:
-        care_divine = DIVINE_CARE.get(divine_type)
-
-        if care_divine:
-          care_divine(driver, horse, feed)
+        if group.care:
+          group.care(driver, horse, feed)
         return
-    if divine_type not in NO_COMPETITION_DIVINES:
+    if group.competes:
       divine_competition(driver)
 
   
@@ -104,15 +99,22 @@ def take_care_one_horse(
   feeding(driver, feed, skip_feeding=skip_feeding)
   run_horse_extra(driver, horse)
   
-def do_divine_action(driver, divine_type):
-  logger.info(divine_type)
-  action = DIVINE_ACTIONS.get(divine_type)
-  reward = REWARD_BUTTONS.get(divine_type)
+def get_group(horse):
+  """The DivineGroup of a divines.json horse, or None for an ordinary horse."""
+  if not horse:
+    return None
+  group = DIVINE_GROUPS.get(horse["group"])
+  if group is None:
+    logger.warning("Tuntematon ryhmä %r: hoidetaan tavallisesti", horse["group"])
+    return DivineGroup()
+  return group
 
-  if action:
-    action(driver)
-  if reward:
-    claimed = reward(driver)
+
+def do_divine_action(driver, group):
+  if group.action:
+    group.action(driver)
+  if group.reward:
+    claimed = group.reward(driver)
 
     if claimed:
       close_popup_if_present(driver)

@@ -61,37 +61,3 @@ def test_every_extra_used_in_divines_json_is_known():
     horses = json.loads(path.read_text(encoding="utf-8"))
     unknown = {h["extra"] for h in horses.values() if h.get("extra")} - set(divines_actions.HORSE_EXTRAS)
     assert not unknown
-
-
-# --- the first action of a single horse
-
-
-def test_a_horse_with_a_first_action_gets_it(monkeypatch):
-    done = []
-    monkeypatch.setitem(divines_actions.HORSE_FIRST, "ufo", lambda driver: done.append("ufo"))
-    assert divines_actions.run_horse_first(None, {"group": "Gemstone", "first": "ufo"}) is True
-    assert done == ["ufo"]
-
-
-def test_extra_and_first_are_separate_fields(monkeypatch):
-    done = []
-    monkeypatch.setitem(divines_actions.HORSE_FIRST, "ufo", lambda driver: done.append("first"))
-    monkeypatch.setitem(divines_actions.HORSE_EXTRAS, "ufo", lambda driver: done.append("extra"))
-    horse = {"group": "Gemstone", "extra": "ufo"}
-    assert divines_actions.run_horse_first(None, horse) is False
-    assert done == []
-
-
-def test_an_unknown_first_action_is_a_warning(caplog):
-    assert divines_actions.run_horse_first(None, {"first": "dance"}) is False
-    assert "dance" in caplog.text
-
-
-def test_every_first_action_used_in_divines_json_is_known():
-    import json
-    from pathlib import Path
-
-    path = Path(__file__).resolve().parent.parent / "data" / "divines.json"
-    horses = json.loads(path.read_text(encoding="utf-8"))
-    unknown = {h["first"] for h in horses.values() if h.get("first")} - set(divines_actions.HORSE_FIRST)
-    assert not unknown

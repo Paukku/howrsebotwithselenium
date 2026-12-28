@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from actions.care import care
-from actions.divines.divines_actions import DIVINE_GROUPS, DivineGroup
+from actions.divines.divines_actions import DivineGroup, DIVINE_GROUPS
 
 DIVINES = json.loads((Path(__file__).parent.parent / "data" / "divines.json").read_text("utf-8"))
 JSON_GROUPS = {horse["group"] for horse in DIVINES.values()}
