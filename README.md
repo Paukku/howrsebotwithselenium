@@ -68,7 +68,7 @@ The "done" stable is a reserved stable that costs equus (a paid in-game currency
 
 ### Divines
 
-Divines (the game's "supernatural" horses) are listed in `data/divines.json` with their group. What the bot does for a group is written in one place, the `DIVINE_GROUPS` registry in `actions/care/divines_actions.py`: an `action` done first on the page, a `reward` to claim, a `care` routine and whether the group competes. A test checks that the registry and `divines.json` list exactly the same groups, so a new group (or a typo in a group name) cannot be forgotten. The groups are:
+Divines (the game's "supernatural" horses) are listed in `data/divines.json` with their group. What the bot does for a group is written in one place, the `DIVINE_GROUPS` registry in `actions/divines/divines_actions.py`: an `action` done first on the page, a `reward` to claim, a `care` routine and whether the group competes. A test checks that the registry and `divines.json` list exactly the same groups, so a new group (or a typo in a group name) cannot be forgotten. The groups are:
 
 - **Grid game** (Stellar, Sherlock Holmes): a minesweeper-like game with 6 clicks on a 6 x 7 grid. The solver is a pure function that picks a click that always finds the reward within 5 clicks, and the game is played once a day
 - **Dragons:** fights a battle with a random action (heal, defend, attack) until the hearts run out, and skips the animation after every round. The page redraws its elements during the animation, so every read and click looks the element up again and a failed round is logged instead of stopping the run
@@ -213,14 +213,16 @@ GitHub Actions runs `ruff` and `pytest` on every push to `main` and on every pul
 ├── actions/
 │   ├── horse_utils.py        # Reading a horse's age
 │   ├── blup/                 # BLUP breeding automation and the breed schedules (data)
-│   ├── care/                 # Daily care, stables and divines
-│   │   ├── center.py         # Stables, paid places, spending limits
+│   ├── care/                 # Daily care and stables
 │   │   ├── care.py           # The care loop over the horses
+│   │   ├── care_actions.py, care_utils.py, feeding.py # Care buttons, shared helpers, feeding
+│   │   └── center.py         # Stables, paid places, spending limits
+│   ├── divines/              # Everything for the divine horses
 │   │   ├── divines_actions.py # The DIVINE_GROUPS registry and the actions of single horses
 │   │   ├── divines_care.py, divines_functions.py # Nordic, Space and solar system care, shared helpers
 │   │   ├── grid_solver.py    # Grid game solver (pure, no browser)
 │   │   ├── grid_game.py      # Grid game on the page
-│   │   ├── dragon_battle.py, reindeer.py, wind.py, play.py, gem_actions.py
+│   │   └── dragon_battle.py, reindeer.py, wind.py, play.py, gem_actions.py
 │   ├── competitions/         # Entering competitions, closing error popups
 │   └── training/
 │       ├── train_horses.py   # The training run
@@ -243,8 +245,11 @@ GitHub Actions runs `ruff` and `pytest` on every push to `main` and on every pul
 - [x] Click helpers that report failure instead of swallowing errors
 - [ ] Config validation for the `blup` and `accounts` sections (the stable settings and the spending limits are validated)
 - [ ] Stricter lint rules (for example no blind `except Exception`)
-- [ ] Split `actions/care/` into stables, divines and plain care, and add `__init__.py` files
 - The BLUP breeding step is done by hand: the bot waits for Enter
 - Some divine routines (the agate and the pearl, the plants and the mushrooms, and the foal care round) are not done or not connected yet
 - The newest divine routines are tested against fake pages that follow the real HTML, and have had less use in the live game
 - Selectors depend on the game's HTML, so a change in the game can break the bot until the selectors are updated
+
+## License
+
+[MIT](LICENSE). See the disclaimer at the top: the license covers the code, not the game, which belongs to its operator.
