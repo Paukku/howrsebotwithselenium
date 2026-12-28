@@ -81,6 +81,7 @@ def quick(monkeypatch):
     monkeypatch.setattr(db, "POPUP_CLOSE_WAIT", 0.3)
     monkeypatch.setattr(db, "SKIP_INTERVAL", 0)
     monkeypatch.setattr(db, "sleep", lambda: None)
+    monkeypatch.setattr(db, "STALE_PAUSE", 0)
     closed = []
     monkeypatch.setattr(db, "close_popup_if_present", lambda driver: closed.append(1))
     return closed
@@ -172,3 +173,84 @@ def test_a_popup_that_never_goes_away_is_given_up_with_a_warning(caplog):
     page = FakeBattle(hearts=2, loses=[1, 1], popup_sticks=True)
     db.play_dragon_battle(page)
     assert "ei sulkeutunut" in caplog.text
+
+# --- the page replaces elements under the bot (StaleElementReferenceException)
+
+from selenium.common.exceptions import StaleElementReferenceException  # noqa: E402
+
+
+class StaleEl(El):
+    """An element whose reads are stale `times` times, as when the animation redraws it."""
+
+    def __init__(self, stale, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.stale = stale
+
+    def is_displayed(self):
+        if self.stale["left"] > 0:
+            self.stale["left"] -= 1
+            raise StaleElementReferenceException("stale")
+        return super().is_displayed()
+
+    def get_attribute(self, name):
+        if self.stale["left"] > 0:
+            self.stale["left"] -= 1
+            raise StaleElementReferenceException("stale")
+        return super().get_attribute(name)
+
+
+class StalePage(FakeBattle):
+    """The first `stale_reads` reads of a popup box or a heart are stale."""
+
+    def __init__(self, stale_reads=1, **kwargs):
+        super().__init__(**kwargs)
+        self.stale = {"left": stale_reads}  # stale reads still to come, counted over the page
+
+    def find_elements(self, by, value):
+        found = super().find_elements(by, value)
+        if (by, value) in (db.FIGHT_POPUP, db.HEARTS) and found:
+            return [StaleEl(self.stale, e.classes, e.on_click, e.shown) for e in found]
+        return found
+
+
+def test_a_stale_popup_box_does_not_stop_the_battle():
+    page = StalePage(hearts=2, loses=[1, 1])
+    assert db.play_dragon_battle(page, rng=random.Random(1)) == 2
+    assert page.alive == 0
+
+
+def test_a_box_that_stays_stale_counts_as_a_visible_animation():
+    page = StalePage(stale_reads=99, hearts=1)
+    page.popup = True
+    assert db.popup_visible(page) is True
+
+
+def test_a_click_that_keeps_failing_ends_the_battle_after_two_rounds(caplog):
+    class Broken(FakeBattle):
+        def execute_script(self, script, element):
+            raise StaleElementReferenceException("stale")
+
+    page = Broken(hearts=3)
+    assert db.play_dragon_battle(page) == 2
+    assert "Taistelu ei edennyt" in caplog.text
+
+
+def test_a_stale_read_is_tried_again():
+    calls = []
+
+    def read():
+        calls.append(1)
+        if len(calls) < 3:
+            raise StaleElementReferenceException("stale")
+        return "ok"
+
+    assert db.retry_stale(read) == "ok"
+    assert len(calls) == 3
+
+
+def test_a_read_that_stays_stale_raises_after_the_last_try():
+    def read():
+        raise StaleElementReferenceException("stale")
+
+    with pytest.raises(StaleElementReferenceException):
+        db.retry_stale(read, tries=2)

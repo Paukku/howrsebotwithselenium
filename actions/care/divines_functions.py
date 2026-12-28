@@ -2,7 +2,7 @@ import logging
 import random
 from random import choice
 
-from selenium.common.exceptions import TimeoutException
+from selenium.common.exceptions import StaleElementReferenceException, TimeoutException
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support import expected_conditions as EC
@@ -48,7 +48,7 @@ def close_popup_if_present(driver):
     driver.execute_script("arguments[0].click();", close_button)
     return True
 
-  except TimeoutException:
+  except (TimeoutException, StaleElementReferenceException):
     return False
 
 #shark horses and egyptian

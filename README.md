@@ -68,15 +68,15 @@ The "done" stable is a reserved stable that costs equus (a paid in-game currency
 
 ### Divines
 
-Divines (the game's "supernatural" horses) are listed in `data/divines.json` with their group, and each group has its own routine:
+Divines (the game's "supernatural" horses) are listed in `data/divines.json` with their group. What the bot does for a group is written in one place, the `DIVINE_GROUPS` registry in `actions/care/divines_actions.py`: an `action` done first on the page, a `reward` to claim, a `care` routine and whether the group competes. A test checks that the registry and `divines.json` list exactly the same groups, so a new group (or a typo in a group name) cannot be forgotten. The groups are:
 
 - **Grid game** (Stellar, Sherlock Holmes): a minesweeper-like game with 6 clicks on a 6 x 7 grid. The solver is a pure function that picks a click that always finds the reward within 5 clicks, and the game is played once a day
-- **Dragons:** fights a battle with a random action (heal, defend, attack) until the hearts run out, and skips the animation after every round
+- **Dragons:** fights a battle with a random action (heal, defend, attack) until the hearts run out, and skips the animation after every round. The page redraws its elements during the animation, so every read and click looks the element up again and a failed round is logged instead of stopping the run
 - **Reindeer:** sleigh rides on the slider (two hours first, then the longest possible), full oats, and the walk automation is switched off while reindeer are cared for and back on after them
 - **Toy divines and foals:** play with the horse on the play slider. The slider is read from the page (disabled steps, the red error text of the form), and a play the page refuses is retried with a shorter one. The last play of a foal leaves at least 20 % energy
 - **Wind horses:** a horse that is too old, or whose walk gives fewer than 5 points an hour, is left alone and still counted as handled. Otherwise the walks that give plus points are taken, by hand for one or two hours and by the walk automation for more, and the storm is started last when the gauge is full
 - **Nordic and Space:** the reward is claimed as soon as the gauge is full, then the walks are checked again
-- **Gemstones:** one group, so a horse asks for its extra action in `divines.json` with `"extra"` (`"water"`, `"carrot"` or `"ufo"`). The remaining gemstone routines are not done yet
+- **Gemstones:** one group, so a single horse asks for its own actions in `divines.json`: `"first"` is done before anything else on the page (`"ufo"` for gypse, which is a ufo itself, `"visit_page"` for the sapphire, which waits at the page of a player that changes every day: the bot opens the link and then the horse page again), and `"extra"` is done after the normal care (`"water"`, `"carrot"` or `"ufo"`). The agate and the pearl are not done yet
 
 A horse without a place in its own stable goes to the fallback stable of the account, within its price limits (see below). Wind horses use the stable search "tuulihevoset" instead.
 
@@ -133,6 +133,16 @@ The console shows the progress of a run. Everything, including debug messages, i
       "horses": [{"id": 12345678, "amount": 1, "skip_feeding": false}]
     }
   ],
+  "quick_care": {
+    "enabled": false,
+    "horse_id": 12345678,
+    "amount": 1,
+    "owner": "your_stable_owner",
+    "feeding": "automated",
+    "skip_feeding": true,
+    "wind_stable_max_price": 600,
+    "fallback_stable": {"owner": "Another Owner", "days": 30, "max_price": 600, "budget": 5000}
+  },
   "blup": {
     "enabled": true,
     "horse_id": 12345678,
@@ -161,7 +171,8 @@ The console shows the progress of a run. Everything, including debug messages, i
 | `accounts[].horses[].id` | int | yes | Horse ID |
 | `accounts[].horses[].amount` | int | yes | Number of horses |
 | `accounts[].horses[].skip_feeding` | bool | no | Skip feeding this horse |
-| `blup.enabled`, `training.enabled` | bool | yes | Run this section when no `--task` is given |
+| `quick_care.horse_id`, `quick_care.amount` | int | yes | One run of the care task from this horse, without an account (`owner`, `feeding`, `skip_feeding`, `fallback_stable` and `wind_stable_max_price` work as under `accounts[]`) |
+| `blup.enabled`, `training.enabled`, `quick_care.enabled` | bool | yes | Run this section when no `--task` is given. The care task is run when `accounts` is not empty |
 | `blup.horse_id`, `training.horse_id` | int | yes | The horse the run starts from |
 | `blup.amount`, `training.amount` | int | yes | How many BLUP rounds, or how many horses to train |
 | `blup.feeding`, `training.feeding` | string | no | Feeding mode, for example `"automated"` |
@@ -172,7 +183,7 @@ The console shows the progress of a run. Everything, including debug messages, i
 | `training.done_stable.budget` | int | no | Most to spend in one run, in equus (including the saved searches). Without it only the per-place limits apply |
 | `training.stable_max_price` | int | yes | Most to pay for one place of the forest and mountain searches, in equus. `0` means free places only. There is no default |
 
-`data/divines.json` maps a horse name to `{"group": ..., "rules": [...], "extra": ...}`. `rules` may contain `skip_normal_care` and `skip_divine_care`; `extra` is `"water"`, `"carrot"` or `"ufo"`.
+`data/divines.json` maps a horse name to `{"group": ..., "rules": [...], "first": ..., "extra": ...}`. `rules` may contain `skip_normal_care` and `skip_divine_care`; `first` is `"ufo"` or `"visit_page"`; `extra` is `"water"`, `"carrot"` or `"ufo"`. Only `group` is required. A test checks that every `first` and `extra` value is known.
 
 ## Testing and CI
 
@@ -205,7 +216,8 @@ GitHub Actions runs `ruff` and `pytest` on every push to `main` and on every pul
 │   ├── care/                 # Daily care, stables and divines
 │   │   ├── center.py         # Stables, paid places, spending limits
 │   │   ├── care.py           # The care loop over the horses
-│   │   ├── divines_*.py      # Divine groups: actions, rewards, care
+│   │   ├── divines_actions.py # The DIVINE_GROUPS registry and the actions of single horses
+│   │   ├── divines_care.py, divines_functions.py # Nordic, Space and solar system care, shared helpers
 │   │   ├── grid_solver.py    # Grid game solver (pure, no browser)
 │   │   ├── grid_game.py      # Grid game on the page
 │   │   ├── dragon_battle.py, reindeer.py, wind.py, play.py, gem_actions.py
@@ -231,7 +243,8 @@ GitHub Actions runs `ruff` and `pytest` on every push to `main` and on every pul
 - [x] Click helpers that report failure instead of swallowing errors
 - [ ] Config validation for the `blup` and `accounts` sections (the stable settings and the spending limits are validated)
 - [ ] Stricter lint rules (for example no blind `except Exception`)
+- [ ] Split `actions/care/` into stables, divines and plain care, and add `__init__.py` files
 - The BLUP breeding step is done by hand: the bot waits for Enter
-- Some divine routines (the gemstones sapphire, agate and gypse, and the foal care round) are not done or not connected yet
+- Some divine routines (the agate and the pearl, the plants and the mushrooms, and the foal care round) are not done or not connected yet
 - The newest divine routines are tested against fake pages that follow the real HTML, and have had less use in the live game
 - Selectors depend on the game's HTML, so a change in the game can break the bot until the selectors are updated
