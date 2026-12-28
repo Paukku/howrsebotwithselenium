@@ -3,7 +3,7 @@
 
 import pytest
 
-from actions.care import wind
+from actions.divines import wind
 from actions.care.center import PlaceUnavailable, Wallet
 
 

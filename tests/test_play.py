@@ -4,7 +4,7 @@
 import pytest
 from selenium.common.exceptions import TimeoutException
 
-from actions.care import play
+from actions.divines import play
 
 
 class Step:

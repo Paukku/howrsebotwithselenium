@@ -6,7 +6,7 @@ import random
 import pytest
 from selenium.webdriver.common.by import By
 
-from actions.care import dragon_battle as db
+from actions.divines import dragon_battle as db
 
 
 class El:

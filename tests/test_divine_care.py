@@ -3,7 +3,7 @@
 
 import pytest
 
-from actions.care import divines_care as dc
+from actions.divines import divines_care as dc
 
 
 @pytest.fixture
