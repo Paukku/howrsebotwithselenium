@@ -1,4 +1,3 @@
-# Target: tests/test_feeding.py
 """Tests for feeding a horse (actions/care/care_actions.py)."""
 
 import logging

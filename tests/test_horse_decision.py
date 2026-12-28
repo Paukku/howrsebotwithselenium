@@ -1,5 +1,3 @@
-# Target: tests/test_horse_decision.py  (run from the repo root: python -m pytest)
-
 from itertools import product
 
 from actions.training.horse_decision import (

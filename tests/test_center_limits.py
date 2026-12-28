@@ -1,4 +1,3 @@
-# Target: tests/test_center_limits.py
 """Spending limits of the divine care: the wallet, the fallback stable and the saved searches."""
 
 import pytest

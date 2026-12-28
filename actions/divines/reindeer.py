@@ -1,4 +1,3 @@
-# Target: actions/divines/reindeer.py
 """The care round of the reindeer (group "Reindeer"): sleigh rides on the slider."""
 
 import logging

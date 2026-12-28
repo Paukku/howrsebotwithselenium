@@ -1,4 +1,3 @@
-# Target: tests/test_main_cli.py
 """Tests for the command line interface and task selection in main.py."""
 
 import json

@@ -1,5 +1,3 @@
-# Target: tests/test_competitions.py  (run from the repo root: python -m pytest)
-
 import pytest
 
 import actions.competitions.competitions as comp

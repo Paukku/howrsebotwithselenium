@@ -1,4 +1,3 @@
-# Target: tests/conftest.py
 """Shared test helpers: fake Selenium objects and a no-op sleep.
 
 The fakes let the tests exercise the bot's logic without a browser. Tests get

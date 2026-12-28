@@ -1,4 +1,3 @@
-# Target: tests/test_state_readers.py
 """Tests for the functions that read a horse's state from its page.
 
 The fake pages follow the real HTML that was copied from the game.

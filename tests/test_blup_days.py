@@ -1,4 +1,3 @@
-# Target: tests/test_blup_days.py
 """Tests for the BLUP schedules and for how a schedule's tasks are run.
 
 The schedules are data, so a typo in one (for example "kouluu") would otherwise

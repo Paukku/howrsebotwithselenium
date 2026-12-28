@@ -1,4 +1,3 @@
-# Target: actions/care/wind.py
 """The wind horses (group "Wind").
 
 A wind horse collects wind power (a gauge in percent) by riding the walk that has a plus in

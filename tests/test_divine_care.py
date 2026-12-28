@@ -1,4 +1,3 @@
-# Target: tests/test_divines_care.py
 """The special walks of the Nordic and Space divines: the reward is claimed when it is ready."""
 
 import pytest

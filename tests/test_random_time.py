@@ -1,4 +1,3 @@
-# Target: tests/test_random_time.py
 """Tests that the randomized delays stay inside their ranges."""
 
 import pytest

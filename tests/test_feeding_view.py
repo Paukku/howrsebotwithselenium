@@ -1,4 +1,3 @@
-# Target: tests/test_feeding_view.py
 """Tests for the feeding view (actions/care/feeding.py): what is set, and the waits."""
 
 import pytest

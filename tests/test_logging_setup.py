@@ -1,4 +1,3 @@
-# Target: tests/test_logging_setup.py
 """Tests for the logging setup and the error screenshot (utils/logging_setup.py)."""
 
 import logging

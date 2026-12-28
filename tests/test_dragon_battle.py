@@ -1,4 +1,3 @@
-# Target: tests/test_dragon_battle.py
 """The dragon battle against a fake page that follows the real HTML."""
 
 import random
