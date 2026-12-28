@@ -1,8 +1,8 @@
 import logging
 from selenium.webdriver.common.by import By
 
-from .care_actions import feeding, give_carrot, give_mash, give_water, grooming, stroke
-from .care_utils import set_automates
+from ..care.care_actions import feeding, give_carrot, give_mash, give_water, grooming, stroke
+from ..care.care_utils import set_automates
 from .divines_functions import (
   check_right_special_walk,
   click_button_by_text,

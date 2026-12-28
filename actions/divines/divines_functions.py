@@ -24,7 +24,7 @@ from actions.competitions.competitions import (
 from utils.random_time import sleep
 from utils.waits import try_click
 
-from .care_utils import (
+from ..care.care_utils import (
   click_button_by_id,
   click_button_by_text,
 )

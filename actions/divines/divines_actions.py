@@ -1,8 +1,8 @@
 import logging
 from functools import partial
 
-from .care_actions import give_carrot, give_water
-from .care_utils import click_button_by_id, click_button_by_text, click_if_enabled
+from ..care.care_actions import give_carrot, give_water
+from ..care.care_utils import click_button_by_id, click_button_by_text, click_if_enabled
 from .divines_care import nordic_and_space_care, solar_system_care
 from .divines_functions import (
   scratch_divine,
@@ -12,7 +12,7 @@ from .divines_functions import (
 from .dragon_battle import play_dragon_battle
 from .gem_actions import take_ufo
 from .grid_game import play_grid_game
-from .play import toy_care
+from ..care.play import toy_care
 from .reindeer import reindeer_care
 from .wind import care_wind_horse
 

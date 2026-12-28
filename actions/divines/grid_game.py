@@ -11,7 +11,7 @@ from selenium.common.exceptions import TimeoutException
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait
 
-from actions.care.grid_solver import Hint, choose_click
+from actions.divines.grid_solver import Hint, choose_click
 from utils.waits import click_when_ready
 
 logger = logging.getLogger(__name__)
