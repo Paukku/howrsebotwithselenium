@@ -111,15 +111,9 @@
     ]  },
   "Helmi": {"group": "Gemstone" },
   "Timantti": {"group": "Gemstone" },
-  "Opaali": {"group": "Gemstone",
-    "rules": [
-      "give_carrot"
-    ]  },
+  "Opaali": {"group": "Gemstone", "extra": "carrot" },
   "Meripihka": {"group": "Gemstone" },
-  "Kvartsi": {"group": "Gemstone", 
-    "rules": [
-      "give_water"
-    ]  },
+  "Kvartsi": {"group": "Gemstone", "extra": "water"  },
   "Rubiini": {"group": "Gemstone" },
   "Smaragdi": {"group": "Gemstone" },
   "Jade": {"group": "Gemstone" },
@@ -567,5 +561,73 @@
   "Pilvi": {"group": "Water" },
   "Kaste": {"group": "Water" },
   "Aalto": {"group": "Water" },
-  "Puro": {"group": "Water" }
+  "Puro": {"group": "Water" },
+  "Hokkaidokurpitsa": {"group": "Vegetable", "extra": "carrot" },
+  "Kiivi": {"group": "Vegetable", "extra": "carrot" },
+  "Euros": {"group": "Wind", 
+    "rules": [
+      "skip_normal_care",
+      "full_oats"
+    ] },
+    "Aiolos": {"group": "Wind", 
+    "rules": [
+      "skip_normal_care",
+      "full_oats"
+    ] },
+    "Thracius": {"group": "Wind", 
+    "rules": [
+      "skip_normal_care",
+      "full_oats"
+    ] },
+    "Libonotus": {"group": "Wind", 
+    "rules": [
+      "skip_normal_care",
+      "full_oats"
+    ] },
+    "Iapyx": {"group": "Wind", 
+    "rules": [
+      "skip_normal_care",
+      "full_oats"
+    ] },
+    "Euronotus": {"group": "Wind", 
+    "rules": [
+      "skip_normal_care",
+      "full_oats"
+    ] },
+    "Skeiron": {"group": "Wind", 
+    "rules": [
+      "skip_normal_care",
+      "full_oats"
+    ] },
+    "Apeliotes": {"group": "Wind", 
+    "rules": [
+      "skip_normal_care",
+      "full_oats"
+    ] },
+    "Lips": {"group": "Wind", 
+    "rules": [
+      "skip_normal_care",
+      "full_oats"
+    ] },
+    "Caicias": {"group": "Wind", 
+    "rules": [
+      "skip_normal_care",
+      "full_oats"
+    ] },
+    "Notus": {"group": "Wind", 
+    "rules": [
+      "skip_normal_care",
+      "full_oats"
+    ] },
+    "Zephyrus": {"group": "Wind", 
+    "rules": [
+      "skip_normal_care",
+      "full_oats"
+    ] },
+    "Boreas": {"group": "Wind", 
+    "rules": [
+      "skip_normal_care",
+      "full_oats"
+    ] }
+    
 }

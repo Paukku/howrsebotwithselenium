@@ -43,8 +43,11 @@ def start(monkeypatch, make_driver):
     The function returns (result, events, driver). The events list shows what was done.
     """
 
-    def run(states, done_stable=DONE_STABLE, amount=None, price=600):
+    caps = []
+
+    def run(states, done_stable=DONE_STABLE, amount=None, price=600, stable_max_price=200):
         events = []
+        caps.clear()
         remaining = iter(states)
         driver = make_driver()
 
@@ -65,12 +68,17 @@ def start(monkeypatch, make_driver):
         monkeypatch.setattr(
             train_horses,
             "move_to_stable",
-            lambda d, stable, done_stable: events.append(("move", stable, done_stable)) or price,
+            lambda d, stable, done_stable, search_max_price: (
+                events.append(("move", stable, done_stable))
+                or caps.append(search_max_price)
+                or price
+            ),
         )
         horses = amount if amount is not None else len(states)
-        result = train_horses.run_training(driver, horses, 123, "automated", done_stable)
+        result = train_horses.run_training(driver, horses, 123, "automated", done_stable, stable_max_price)
         return result, events, driver
 
+    run.caps = caps
     return run
 
 
@@ -188,7 +196,7 @@ def test_a_bad_done_stable_setting_stops_the_run_before_the_browser_is_used(
     monkeypatch.setattr(train_horses, "read_state", lambda d: pytest.fail("must not read"))
 
     with pytest.raises(ValueError):
-        train_horses.run_training(driver, 5, 123, "automated", setting)
+        train_horses.run_training(driver, 5, 123, "automated", setting, 200)
 
     assert driver.visited == []
 
@@ -312,3 +320,27 @@ def test_a_horse_that_is_not_in_a_center_has_no_stable(monkeypatch, make_driver)
 
     assert state.in_center is False
     assert state.stable is None
+
+
+# --- the saved searches (forest, mountain) cost equus too
+
+
+def test_a_stable_move_gets_the_search_limit_of_the_setting(start):
+    walking = horse_state(forest_walks_left=True, stable=None)
+    start([walking], stable_max_price=200)
+    assert start.caps == [200]
+
+
+def test_the_search_limit_never_exceeds_what_the_budget_has_left(start):
+    walking = horse_state(forest_walks_left=True, stable=None)
+    setting = {**DONE_STABLE, "budget": 150}
+    start([walking], done_stable=setting, stable_max_price=200)
+    assert start.caps == [150]
+
+
+def test_a_bad_search_limit_stops_the_run_before_the_browser_is_used(make_driver):
+    driver = make_driver()
+    for bad in (-1, "200", None, True):
+        with pytest.raises(ValueError, match="stable_max_price"):
+            train_horses.run_training(driver, 5, 123, "automated", DONE_STABLE, bad)
+    assert driver.visited == []

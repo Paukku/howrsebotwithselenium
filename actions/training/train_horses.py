@@ -15,7 +15,7 @@ from actions.care.care_actions import (
     stroke,
 )
 from actions.care.care_utils import AGE_CELL, get_energy, get_horse_age, set_automates
-from actions.care.center import check_done_stable, move_to_stable
+from actions.care.center import check_done_stable, check_max_price, move_to_stable
 from actions.competitions.compete import run_compete
 from actions.training.horse_decision import (
     Action,
@@ -41,7 +41,7 @@ CARROT_SKILLS = {"ravi", "laukka", "este"}
 NEXT_HORSE_BUTTON = (By.ID, "nav-next")
 
 
-def run_training(driver, amount, horse_id, feed, done_stable):
+def run_training(driver, amount, horse_id, feed, done_stable, stable_max_price):
     """Train `amount` horses, one action per horse, starting from horse_id.
 
     The horses are expected to be in age order (youngest first), so the run
@@ -50,11 +50,15 @@ def run_training(driver, amount, horse_id, feed, done_stable):
     done_stable is the training.done_stable setting: the owner of the reserved stable
     that fully trained horses go to, for how many days, and the most the bot may pay
     for one place in equus (max_price). An optional budget is the most it may spend
-    in the whole run. The bot never pays more than what these allow.
+    in the whole run, on the done stable and on the saved searches together.
+
+    stable_max_price is the most one place of the saved searches (forest, mountain) may
+    cost in equus, 0 = free only. The bot never pays more than what these allow.
 
     Returns the number of horses that were processed.
     """
     amount = int(amount)
+    check_max_price(stable_max_price, "training.stable_max_price")
     check_done_stable(done_stable)  # a bad setting stops the run before anything is done
     budget = done_stable.get("budget")
     spent = 0
@@ -105,7 +109,16 @@ def run_training(driver, amount, horse_id, feed, done_stable):
                     return i
 
             if plan.move_to:
-                spent += move_to_stable(driver, plan.move_to, done_stable=done_stable)
+                # One place never costs more than stable_max_price, nor more than the budget has left
+                search_cap = stable_max_price
+                if budget is not None:
+                    search_cap = min(stable_max_price, max(budget - spent, 0))
+                spent += move_to_stable(
+                    driver,
+                    plan.move_to,
+                    done_stable=done_stable,
+                    search_max_price=search_cap,
+                )
 
             grooming(driver)
             run_action(driver, plan)

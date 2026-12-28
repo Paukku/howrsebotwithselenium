@@ -21,7 +21,9 @@ DONE_STABLE = {"owner": "Pizkunen", "days": 30, "max_price": 600}
 
 
 def move(driver, stable, done_stable=DONE_STABLE):
-    return center.move_to_stable(driver, stable, **{DONE_PARAM: done_stable})
+    return center.move_to_stable(
+        driver, stable, search_max_price=0, **{DONE_PARAM: done_stable}
+    )
 
 
 def fail_if_called(*args, **kwargs):
@@ -310,7 +312,9 @@ def test_the_own_stable_is_free_and_booked_for_60_days(monkeypatch, make_driver)
 def test_move_to_stable_uses_the_saved_search_of_every_searched_stable(monkeypatch, make_driver):
     searches = []
     monkeypatch.setattr(
-        center, "search_right_stable", lambda driver, name, days: searches.append((name, days))
+        center,
+        "search_right_stable",
+        lambda driver, name, days, max_price: searches.append((name, days)),
     )
     monkeypatch.setattr(center, "change_to_reserved_stable", fail_if_called)
 

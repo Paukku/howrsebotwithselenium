@@ -44,7 +44,8 @@ def run_care_task(driver, config):
         horse,
         owner=account["owner"],
         skip_feeding=horse.get("skip_feeding", False),
-        fallback=account.get("fallback_stable")
+        fallback=account.get("fallback_stable"),
+        wind_stable_max_price=account.get("wind_stable_max_price"),
       )
 
 def run_quick_care_task(driver, config):
@@ -55,7 +56,8 @@ def run_quick_care_task(driver, config):
       {"id": quick_care["horse_id"], "amount": quick_care["amount"]},
       owner=quick_care["owner"],
       skip_feeding=quick_care.get("skip_feeding", False),
-      fallback=quick_care.get("fallback_stable")
+      fallback=quick_care.get("fallback_stable"),
+      wind_stable_max_price=quick_care.get("wind_stable_max_price"),
     )
         
 
@@ -63,7 +65,12 @@ def run_quick_care_task(driver, config):
 def run_training_task(driver, config):
   training = config["training"]
   run_training(
-    driver, training["amount"], training["horse_id"], training.get("feeding"), training.get("done_stable")
+    driver,
+    training["amount"],
+    training["horse_id"],
+    training.get("feeding"),
+    training["done_stable"],
+    training["stable_max_price"],
   )
 
 def run_testing_task(driver, config):

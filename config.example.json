@@ -2,7 +2,9 @@
   "accounts": [
     {
       "name": "your_username",
+      "owner": "your_stable_owner",
       "feeding": "automated",
+      "wind_stable_max_price": 600,
       "fallback_stable": {"owner": "Another Owner", "days": 30, "max_price": 600, "budget": 5000},
       "horses": [
         {"id": 12345678, "amount": 1, "skip_feeding": false}
@@ -10,26 +12,28 @@
     }
   ],
   "quick_care": {
-    "enabled": true,
+    "enabled": false,
     "horse_id": 12345678,
-    "feeding": "automated",
-    "test_mode": true,
     "amount": 1,
+    "owner": "your_stable_owner",
+    "feeding": "automated",
     "skip_feeding": true,
+    "wind_stable_max_price": 600,
     "fallback_stable": {"owner": "Another Owner", "days": 30, "max_price": 600, "budget": 5000}
   },
   "blup": {
     "enabled": true,
     "horse_id": 12345678,
+    "amount": 1,
     "feeding": "automated",
-    "test_mode": true,
-    "amount": 1
+    "own_stable_owner": "your_stable_owner"
   },
   "training": {
     "enabled": true,
     "horse_id": 12345678,
+    "amount": 1,
     "feeding": "automated",
-    "test_mode": true,
-    "amount": 1
+    "stable_max_price": 0,
+    "done_stable": {"owner": "StableOwner", "days": 3, "max_price": 60, "budget": 120}
   }
 }
