@@ -101,9 +101,8 @@
       "skip_normal_care", "skip_divine_care"
     ]  },
   "Safiiri": {"group": "Gemstone",
-    "rules": [
-      "visit_page"
-    ]  },
+    "first": "visit_page"
+     },
   "Topaasi": {"group": "Gemstone" },
   "Akaatti": {"group": "Gemstone",
     "rules": [
@@ -116,6 +115,9 @@
   "Kvartsi": {"group": "Gemstone", "extra": "water"  },
   "Rubiini": {"group": "Gemstone" },
   "Smaragdi": {"group": "Gemstone" },
+  "Ametisti": {"group": "Gemstone", "after_grooming": "ufo"},
+  "Oniksi": {"group": "Gemstone", "after_grooming": "ufo"},
+  "Gypse": {"group": "Gemstone", "first": "ufo"},
   "Jade": {"group": "Gemstone" },
   "Qilin": {"group": "Chinese" },
   "Chitu": {"group": "Chinese" },

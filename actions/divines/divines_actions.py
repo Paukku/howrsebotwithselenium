@@ -102,11 +102,16 @@ DIVINE_GROUPS = {
 
 # Actions of a single horse, named in data/divines.json:
 #   "first": done before anything else on the horse page (before the stable and the care)
+#   "after_grooming": done right after the horse is groomed
 #   "extra": done after the normal care
 # For example {"group": "Gemstone", "extra": "water"} for a quartz.
 HORSE_FIRST = {
   "ufo": take_ufo,  # gypse is a ufo on its own page: it has to be caught first
   "visit_page": visit_player_page,  # sapphire: visit the player it waits at
+}
+
+HORSE_AFTER_GROOMING = {
+  "ufo": take_ufo,  # amethyst and onyx: the reward ufo comes when the horse is groomed
 }
 
 HORSE_EXTRAS = {
@@ -131,6 +136,10 @@ def run_named(actions, key, driver, horse):
 
 def run_horse_first(driver, horse):
   return run_named(HORSE_FIRST, "first", driver, horse)
+
+
+def run_horse_after_grooming(driver, horse):
+  return run_named(HORSE_AFTER_GROOMING, "after_grooming", driver, horse)
 
 
 def run_horse_extra(driver, horse):

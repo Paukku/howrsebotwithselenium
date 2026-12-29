@@ -23,7 +23,7 @@ from ..care.care_utils import AGE_CELL, parse_age, set_automates
 from ..care.center import PlaceUnavailable, is_in_stable, search_right_stable
 from .divines_care import default_care
 from .divines_functions import check_right_special_walk, take_right_special_walk
-from ..care.play import Slider, run_slider
+from ..divines.play import Slider, run_slider
 
 logger = logging.getLogger(__name__)
 

@@ -18,6 +18,7 @@ from actions.divines.wind import care_wind_horse
 from actions.divines.divines_actions import (
   DIVINE_GROUPS,
   DivineGroup,
+  run_horse_after_grooming,
   run_horse_extra,
   run_horse_first,
 )
@@ -101,6 +102,7 @@ def take_care_one_horse(
 
   do_task(driver)
   grooming(driver)
+  run_horse_after_grooming(driver, horse)
   sleeping(driver)
   feeding(driver, feed, skip_feeding=skip_feeding)
   run_horse_extra(driver, horse)

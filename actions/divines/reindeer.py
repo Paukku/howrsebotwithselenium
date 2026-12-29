@@ -4,7 +4,7 @@ import logging
 
 from ..care.care_actions import feeding, give_carrot, give_mash, give_water, grooming, stroke
 from ..care.care_utils import set_automates
-from ..care.play import SLEIGH_SLIDER, run_slider
+from ..divines.play import SLEIGH_SLIDER, run_slider
 
 logger = logging.getLogger(__name__)
 
