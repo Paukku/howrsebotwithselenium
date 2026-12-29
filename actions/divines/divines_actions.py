@@ -3,6 +3,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
 
+from selenium.common.exceptions import WebDriverException
+
 from actions.care.care_actions import give_carrot, give_water
 from actions.care.care_utils import click_button_by_id, click_button_by_text, click_if_enabled
 from actions.divines.divines_care import nordic_and_space_care, solar_system_care
@@ -130,7 +132,12 @@ def run_named(actions, key, driver, horse):
   if action is None:
     logger.warning("Tuntematon %s-toiminto %r hevoselle: ohitetaan", key, name)
     return False
-  action(driver)
+  try:
+    action(driver)
+  except WebDriverException as error:
+    # One horse's special action must not stop the care of all the other horses
+    logger.warning("Toiminto %s=%r epäonnistui: %s", key, name, type(error).__name__)
+    return False
   return True
 
 
